@@ -94,11 +94,13 @@
   .storage .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; margin-top: 6px; }
   .storage .bar i { display: block; height: 100%; min-width: 3px; background: linear-gradient(90deg, #22d3ee, #a3e635); border-radius: 99px; }
   .center { text-align: center; }
-  .sess { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: inherit; text-decoration: none;
+  .sess { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; color: inherit; text-decoration: none;
     background: rgba(255,255,255,.1); border: 1px solid var(--edge); border-radius: 18px; padding: 12px 16px; transition: background .2s; }
   .sess:hover { background: rgba(255,255,255,.2); }
   .sess small { color: var(--muted); }
-  .sess span { font-size: 1.6rem; opacity: .7; }
+  .sess .info { flex: 1 1 200px; min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+  .sess .acts { display: flex; gap: 8px; margin-left: auto; }
+  .sess .acts button { padding: 10px 14px; font-size: .9rem; white-space: nowrap; }
   .badge { display: inline-block; font-size: .75rem; padding: 2px 9px; border-radius: 99px; background: rgba(163,230,53,.3); margin-left: 6px; }
   .badge.live { background: rgba(34,211,238,.3); }
 </style>
@@ -123,6 +125,7 @@
     <div class="glass center">
       <h1>📷 Kamera Session</h1>
       <button class="primary" id="startBtn" style="width:100%;margin-top:14px">Mula Session Baru</button>
+      <button class="hidden" id="dlAll" style="width:100%;margin-top:10px">⬇ Download All Sessions</button>
       <div class="storage" id="storage"></div>
     </div>
     <div class="glass">
@@ -135,6 +138,8 @@
   <section id="session" class="hidden">
     <div class="glass">
       <h1>📷 Session</h1>
+      <input id="nameInput" maxlength="80" placeholder="Nama session" autocomplete="off" style="margin:10px 0 4px">
+      <p id="nameState" style="min-height:1.2em;font-size:.8rem"></p>
       <p id="startedAt"></p>
       <div class="storage" id="storage2" style="margin-top:10px"></div>
       <div class="row" style="margin-top:14px">
@@ -237,15 +242,44 @@ $('#loginForm').onsubmit = async (e) => {
 };
 
 // ---------- Senarai ----------
+// Mula muat turun tanpa tinggalkan page. Server padam gambar selepas ZIP habis dihantar.
+function download(path) {
+  const a = Object.assign(document.createElement('a'), { href: API + path });
+  document.body.append(a); a.click(); a.remove();
+}
+const tzq = () => `tz=${new Date().getTimezoneOffset()}`;
+const confirmDownload = (what) =>
+  confirm(`Download ${what}?\n\nGambar akan DIPADAM dari server selepas muat turun selesai. Semak fail ZIP tu dah elok.`);
+let totalPhotos = 0, totalSessions = 0;
+$('#dlAll').onclick = () => {
+  if (confirmDownload(`semua ${totalPhotos} gambar daripada ${totalSessions} session`)) download(`/zip?${tzq()}`);
+};
+
 async function loadList() {
   const j = await (await api('/sessions')).json();
   renderStorage($('#storage'), j.storage);
+  const withPhotos = j.sessions.filter((s) => s.count);
+  totalSessions = withPhotos.length;
+  totalPhotos = withPhotos.reduce((a, s) => a + s.count, 0);
+  $('#dlAll').classList.toggle('hidden', !totalPhotos);
+  $('#dlAll').textContent = `⬇ Download All Sessions (${totalPhotos} gambar)`;
   const box = $('#sessions');
   if (!j.sessions.length) { box.innerHTML = '<p>Belum ada session. Tekan "Mula Session Baru".</p>'; return; }
   box.replaceChildren(...j.sessions.map((s) => {
     const d = document.createElement('div');
     d.className = 'sess';
-    d.innerHTML = `<a href="/filetransfer/s/${s.id}" style="flex:1;color:inherit;text-decoration:none"><b>${fmtDate(s.created)}</b><span class="badge ${s.done ? '' : 'live'}">${s.done ? 'Siap' : 'Sedang berjalan'}</span><br><small>${s.count} gambar · ${fmt(s.size)}</small></a><button class="trash danger" title="Padam session">🗑</button>`;
+    // bina dengan textContent kerana nama datang daripada pengguna
+    const a = Object.assign(document.createElement('a'), { className: 'info', href: `/filetransfer/s/${s.id}` });
+    const b = Object.assign(document.createElement('b'), { textContent: s.name || fmtDate(s.created) });
+    const badge = Object.assign(document.createElement('span'), { className: 'badge' + (s.done ? '' : ' live'), textContent: s.done ? 'Siap' : 'Sedang berjalan' });
+    const small = Object.assign(document.createElement('small'), { textContent: (s.name ? fmtDate(s.created) + ' · ' : '') + `${s.count} gambar · ${fmt(s.size)}` });
+    a.append(b, badge, document.createElement('br'), small);
+    const dl = Object.assign(document.createElement('button'), { className: 'dl primary', textContent: '⬇ Download All', disabled: !s.count });
+    dl.onclick = () => { if (confirmDownload(`${s.count} gambar daripada session ${s.name || fmtDate(s.created)}`)) download(`/sessions/${s.id}/zip?${tzq()}`); };
+    const trash = Object.assign(document.createElement('button'), { className: 'trash danger', title: 'Padam session', textContent: '🗑' });
+    const acts = Object.assign(document.createElement('div'), { className: 'acts' });
+    acts.append(dl, trash);
+    d.append(a, acts);
     d.querySelector('.trash').onclick = async () => { if (await delSession(s.id, s.count)) loadList(); };
     return d;
   }));
@@ -272,9 +306,12 @@ async function loadSession(first) {
   if (r.status === 404) { clearInterval(poll); stopCam(); return show('ended'); }
   const s = await r.json();
   $('#startedAt').textContent = `Dimulakan: ${fmtDate(s.created)} · ${s.done ? 'Siap' : 'Sedang berjalan'}`;
+  const ni = $('#nameInput');
+  ni.placeholder = fmtDate(s.created); // nama asal bila kosong
+  if (document.activeElement !== ni && !nameDirty) ni.value = s.name;
   renderStorage($('#storage2'), s.storage);
   $('#count').textContent = s.photos.length;
-  $('#zipBtn').href = `${API}/sessions/${sid}/zip`;
+  $('#zipBtn').href = `${API}/sessions/${sid}/zip?${tzq()}`;
   $('#zipBtn').classList.toggle('hidden', !s.photos.length);
   const names = s.photos.map((p) => p.name);
   photoNames = names;
@@ -298,6 +335,24 @@ async function loadSession(first) {
   updateSel();
   show('session');
 }
+
+// ---------- Nama session (simpan automatik) ----------
+let nameTimer = null, nameDirty = false;
+async function saveName() {
+  clearTimeout(nameTimer);
+  if (!nameDirty) return;
+  $('#nameState').textContent = 'Menyimpan…';
+  try {
+    const r = await api(`/sessions/${sid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#nameInput').value }), keepalive: true });
+    if (!r.ok) throw new Error('fail');
+    nameDirty = false;
+    $('#nameState').textContent = 'Disimpan ✓';
+    setTimeout(() => { if (!nameDirty) $('#nameState').textContent = ''; }, 2000);
+  } catch (e) { if (e.message !== 'auth') $('#nameState').textContent = 'Gagal simpan ✗'; }
+}
+$('#nameInput').oninput = () => { nameDirty = true; $('#nameState').textContent = ''; clearTimeout(nameTimer); nameTimer = setTimeout(saveName, 600); };
+$('#nameInput').onblur = saveName;
+addEventListener('pagehide', saveName);
 
 // ---------- Paparan gambar (dalam page) ----------
 let photoNames = [], lbName = null;
@@ -339,7 +394,7 @@ $('#clearSel').onclick = () => {
   updateSel();
 };
 $('#dlSel').onclick = () => {
-  const a = Object.assign(document.createElement('a'), { href: `${API}/sessions/${sid}/zip?names=${[...selected].join(',')}` });
+  const a = Object.assign(document.createElement('a'), { href: `${API}/sessions/${sid}/zip?names=${[...selected].join(',')}&${tzq()}` });
   document.body.append(a); a.click(); a.remove();
 };
 $('#delSel').onclick = async () => {
