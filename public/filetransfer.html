@@ -212,7 +212,7 @@
 const $ = (s) => document.querySelector(s);
 const API = '/filetransfer/api';
 const sid = (location.pathname.match(/\/filetransfer\/s\/([a-f0-9]{32})/) || [])[1];
-const photoUrl = (n, dl) => `${API}/sessions/${sid}/photos/${n}${dl ? '?download=1' : ''}`;
+const photoUrl = (n, dl) => `${API}/sessions/${sid}/photos/${n}${dl ? `?download=1&${tzq()}` : ''}`;
 let stream = null, facing = 'environment', busy = false, poll = null, sig = null;
 
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -465,7 +465,7 @@ $('#snapBtn').onclick = async () => {
     c.width = Math.round(sw); c.height = Math.round(sh);
     c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
     const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
-    const r = await api(`/sessions/${sid}/photos`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Gagal simpan');
     await loadSession();
     $('#upState').textContent = 'Dah upload ✓';
