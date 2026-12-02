@@ -3,11 +3,20 @@
 Droplet: `139.59.234.240`, kod di `/opt/status-bot`.
 
 ## Deploy ke droplet
-```bash
-rsync -av --exclude node_modules --exclude .env ./ root@139.59.234.240:/opt/status-bot/
-ssh root@139.59.234.240 'cd /opt/status-bot && npm install --omit=dev'
-```
-Salin `.env.example` ke `.env` di server dan isi nilai.
+Auto-deploy: setiap `git push` ke `main` mencetuskan `.github/workflows/deploy.yml`, yang SSH ke droplet dan
+menjalankan `ft-deploy` (`deploy/ft-deploy.sh`). Skrip itu tarik `main`, semak sintaks, `npm ci` kalau
+`package*.json` berubah, `pm2 restart status-bot` kalau kod server berubah (fail HTML sahaja tak perlu restart),
+sahkan `/health`, dan patah balik ke versi sebelum ini kalau gagal. Log di `/var/log/ft-deploy.log` pada server.
+
+Pasang sekali sahaja:
+1. Server: `/opt/status-bot` mesti git checkout bagi `origin/main`. Salin `deploy/ft-deploy.sh` ke `/usr/local/bin/ft-deploy` (`chmod 755`).
+2. Jana kunci khas: `ssh-keygen -t ed25519 -N "" -C ft-deploy-github -f ft-deploy`. Letak kunci awam dalam
+   `/root/.ssh/authorized_keys` dengan awalan `restrict,command="/usr/local/bin/ft-deploy" `, supaya kunci ini hanya boleh jalankan skrip itu.
+3. GitHub, Settings > Secrets and variables > Actions: `DEPLOY_KEY` (kunci peribadi), `DEPLOY_HOST` (IP droplet),
+   `DEPLOY_KNOWN_HOSTS` (output `ssh-keyscan -t ed25519 <IP>`, sahkan cap jarinya dengan `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` di server).
+
+Fail yang diedit terus di server (tracked) tak akan ditimpa; deploy berhenti dan tulis log.
+Salin `.env.example` ke `.env` di server dan isi nilai (`.env` tak masuk git).
 
 ## PM2
 ```bash
