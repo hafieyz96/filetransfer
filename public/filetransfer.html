@@ -37,7 +37,9 @@
   main { max-width: 430px; margin: 0 auto; padding-bottom: 40px; }
   h1, h2, p { margin: 0; }
   button, .btn { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-  button:active, .btn:active { transform: scale(.98); }
+  /* kesan tekan yang jelas (di iPhone perlu listener touchstart, lihat skrip) */
+  button:active:not(:disabled), .btn:active, .back:active { transform: scale(.95); filter: brightness(.9); }
+  .sess .info:active, .tile > img:active, .vthumb:active { opacity: .5; }
   button:disabled { opacity: .45; cursor: default; }
   button:focus-visible, .btn:focus-visible, a:focus-visible { outline: 3px solid var(--tint); outline-offset: 3px; }
   svg { flex: 0 0 auto; }
@@ -195,6 +197,7 @@
   #loginErr { color: var(--danger); }
   .lb { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
   .lb img { max-width: 92vw; max-height: 86vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .lb img.low { width: 92vw; height: 86vh; border-radius: 0; box-shadow: none; } /* pratonton sementara gambar penuh dimuatkan */
   .lb video { max-width: 92vw; max-height: 80vh; border-radius: 18px; background: #000; }
   .lb .msg { max-width: 80vw; color: #fff; }
   .lbx, .lbn { position: absolute; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: #fff; background: rgba(255,255,255,.18); }
@@ -362,11 +365,14 @@
 </div>
 <script>
 const $ = (s) => document.querySelector(s);
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS: hidupkan :active
 const API = '/filetransfer/api';
 const sid = (location.pathname.match(/\/filetransfer\/s\/([a-f0-9]{32})/) || [])[1];
 const photoUrl = (n, dl) => `${API}/sessions/${sid}/photos/${n}${dl ? `?download=1&${tzq()}` : ''}`;
 let stream = null, facing = 'environment', busy = false, poll = null, sig = null;
 let camMode = 'photo', recorder = null, recTimer = null, wake = null;
+const localThumbs = new Map(); // gambar yang baru disnap: tak perlu muat turun semula
+const thumbUrl = (n) => localThumbs.get(n) || `${photoUrl(n)}?thumb=1`;
 
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
@@ -424,19 +430,23 @@ $('#loginForm').onsubmit = async (e) => {
 // ---------- Senarai ----------
 // Mula muat turun tanpa tinggalkan page. Server padam gambar selepas ZIP habis dihantar.
 function download(path) {
+  toast('Preparing download…');
   const a = Object.assign(document.createElement('a'), { href: API + path });
   document.body.append(a); a.click(); a.remove();
 }
 const tzq = () => `tz=${new Date().getTimezoneOffset()}`;
 const confirmDownload = (what) =>
   confirm(`Download ${what}?\n\nThe files will be DELETED from the server once the download finishes. Check that the ZIP file is OK.`);
-let totalPhotos = 0, totalVideos = 0, totalSessions = 0;
+let totalPhotos = 0, totalVideos = 0, totalSessions = 0, listSig = null;
 $('#dlAll').onclick = () => {
   if (confirmDownload(`all ${countText(totalPhotos, totalVideos)} from ${plural(totalSessions, 'session')}`)) download(`/zip?${tzq()}`);
 };
 
 async function loadList() {
   const j = await (await api('/sessions')).json();
+  const now = JSON.stringify([j.sessions, fmt(j.storage.app), fmt(j.storage.app + j.storage.diskFree)]);
+  if (now === listSig) return;
+  listSig = now;
   renderStorage($('#storage'), j.storage);
   const withPhotos = j.sessions.filter((s) => s.count);
   totalSessions = withPhotos.length;
@@ -524,7 +534,9 @@ async function loadSession(first) {
   const now = names.join();
   if (first || now !== sig) {
     sig = now;
+    const old = new Map([...document.querySelectorAll('#grid .tile')].map((t) => [t.dataset.name, t]));
     $('#grid').replaceChildren(...(s.photos.length ? s.photos.map((p) => {
+      if (old.has(p.name)) return old.get(p.name);
       const t = document.createElement('div'); t.className = 'tile'; t.dataset.name = p.name;
       const chk = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'chk', checked: selected.has(p.name) });
       let media;
@@ -533,7 +545,7 @@ async function loadSession(first) {
         // #t=0.1 supaya telefon tunjuk bingkai pertama, bukan kotak hitam
         const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'metadata', src: photoUrl(p.name) + '#t=0.1' });
         media.append(v, Object.assign(document.createElement('span'), { textContent: `▶ ${fmt(p.size)}` }));
-      } else media = Object.assign(new Image(), { src: photoUrl(p.name), alt: '', loading: 'lazy' });
+      } else media = Object.assign(new Image(), { src: thumbUrl(p.name), alt: '', loading: 'lazy', decoding: 'async' });
       const a = Object.assign(document.createElement('a'), { className: 'btn get', href: photoUrl(p.name, true), innerHTML: ICON_DOWN, title: 'Download' });
       a.setAttribute('aria-label', 'Download');
       const toggle = (on) => { on ? selected.add(p.name) : selected.delete(p.name); chk.checked = on; updateSel(); };
@@ -580,7 +592,13 @@ function openLb(n) {
   $('#lbImg').classList.toggle('hidden', video);
   $('#lbVid').classList.toggle('hidden', !video);
   if (video) { $('#lbImg').removeAttribute('src'); $('#lbVid').src = photoUrl(n); $('#lbVid').play().catch(() => {}); }
-  else $('#lbImg').src = photoUrl(n);
+  else {
+    $('#lbImg').classList.add('low');
+    $('#lbImg').src = thumbUrl(n);
+    const full = Object.assign(new Image(), { id: 'lbImg', alt: '' });
+    full.onload = () => { if (lbName === n) $('#lbImg').replaceWith(full); };
+    full.src = photoUrl(n);
+  }
   $('#lb').classList.remove('hidden');
 }
 function closeLb() { lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
@@ -833,10 +851,50 @@ async function titleFromLabel(shot) {
   } catch { note('Could not read label'); }
 }
 
+// Gambar diupload di belakang, satu-satu ikut turutan, supaya boleh terus snap
+let photoChain = Promise.resolve(), pendingPhotos = 0;
+const toJpeg = (canvas, q) => new Promise((res) => canvas.toBlob(res, 'image/jpeg', q));
+function makeThumb(shot) {
+  const k = 480 / Math.max(shot.width, shot.height);
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(shot.width * k), height: Math.round(shot.height * k) });
+  c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
+  return toJpeg(c, 0.7);
+}
+const showPending = () => { $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`; };
+function queuePhoto(file, thumb, ocrShot) {
+  pendingPhotos++;
+  showPending();
+  photoChain = photoChain.then(() => sendPhoto(file, thumb, ocrShot));
+}
+async function sendPhoto(file, thumb, ocrShot) {
+  let ok = false;
+  try {
+    const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: file });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Save failed');
+    ok = true;
+    if (thumb) {
+      localThumbs.set(j.name, URL.createObjectURL(thumb));
+      // gagal pun tak apa: galeri akan guna gambar asal
+      await api(`/sessions/${sid}/photos/${j.name}/thumb`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb }).catch(() => {});
+    }
+    await loadSession().catch(() => {});
+    if (ocrShot) labelJob = titleFromLabel(ocrShot); // tak ditunggu
+  } catch (e) {
+    if (!ok && e.message !== 'auth') {
+      failed.push(file); renderFailed();
+      camMsg(`A photo failed to upload (${e.message}). Keep this page open and tap Retry upload.`);
+    }
+  }
+  pendingPhotos--;
+  if (pendingPhotos) showPending();
+  else $('#upState').textContent = failed.length ? 'Upload failed ✗' : 'Uploaded ✓';
+}
+
 $('#snapBtn').onclick = async () => {
   const v = $('#video');
   if (busy || !v.videoWidth) return;
-  busy = true; $('#snapBtn').disabled = true; $('#upState').textContent = 'Uploading…';
+  busy = true;
   const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   try {
     const c = document.createElement('canvas');
@@ -846,15 +904,11 @@ $('#snapBtn').onclick = async () => {
     if (sh > vh) { sh = vh; sw = vh * tr; }
     c.width = Math.round(sw); c.height = Math.round(sh);
     c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
-    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92));
-    const firstPhoto = photoNames.every(isVideo);
-    const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Save failed');
-    await loadSession();
-    $('#upState').textContent = 'Uploaded ✓';
-    if (firstPhoto) labelJob = titleFromLabel(c); // tak ditunggu, boleh terus snap
-  } catch (e) { if (e.message !== 'auth') { camMsg(e.message); $('#upState').textContent = 'Upload failed ✗'; } }
-  busy = false; $('#snapBtn').disabled = false;
+    const firstPhoto = sig !== null && !pendingPhotos && photoNames.every(isVideo);
+    const [blob, thumb] = await Promise.all([toJpeg(c, 0.92), makeThumb(c)]);
+    queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb, firstPhoto ? c : null);
+  } catch (e) { camMsg('Could not take the photo: ' + (e.message || e.name)); }
+  busy = false;
 };
 
 // ---------- Upload video (dipotong 5MB, sambung semula kalau terputus) ----------
@@ -931,21 +985,24 @@ const renderFailed = () => $('#vidFailed').classList.toggle('hidden', !failed.le
 $('#vidRetry').onclick = () => {
   const list = failed;
   failed = []; renderFailed(); camMsg('');
-  list.forEach(queueVideo);
+  list.forEach((f) => (f.type === 'image/jpeg' ? queuePhoto(f) : queueVideo(f)));
 };
 $('#vidSave').onclick = () => failed.forEach((f, i) => {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: `recording-${f.lastModified}-${i + 1}.${videoExt(f)}` });
   document.body.append(a); a.click(); a.remove();
 });
 addEventListener('beforeunload', (e) => {
-  if (!leaving && (recorder || uploading || failed.length)) { e.preventDefault(); e.returnValue = ''; }
+  if (!leaving && (recorder || uploading || pendingPhotos || failed.length)) { e.preventDefault(); e.returnValue = ''; }
 });
 
 const markDone = async () => {
   if (recorder || uploading) return alert('Stop recording and wait for the video to finish uploading first.');
-  if (failed.length && !confirm('A video failed to upload. If you continue, it will be lost.')) return;
   if (!confirm('Mark this session as Done? You can still add photos later.')) return;
+  const btn = $('#doneBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  await photoChain;
   await labelJob; // biar title dari label sempat disimpan
+  if (failed.length && !confirm('Some uploads failed. If you continue, they will be lost.')) { btn.disabled = false; btn.textContent = 'Done'; return; }
   stopCam();
   await api(`/sessions/${sid}/done`, { method: 'POST' });
   leaving = true;
@@ -956,10 +1013,21 @@ $('#zipBtn').onclick = (e) => {
   if ($('#zipBtn').classList.contains('off')) { e.preventDefault(); toast('No files to download'); }
 };
 
+// iPhone tak selalu tunjuk amaran bila tinggalkan page, jadi tunggu upload gambar habis dulu
+$('.back').onclick = async (e) => {
+  if (!pendingPhotos) return;
+  e.preventDefault();
+  toast('Finishing upload…');
+  await photoChain;
+  if (!failed.length) location.href = '/filetransfer';
+};
+
 // ---------- Mula ----------
 (async () => {
+  if (!sid) $('#sessions').innerHTML = '<p class="empty">Loading…</p>';
+  show(sid ? 'session' : 'list');
   try {
-    if (!sid) { await loadList(); show('list'); poll = setInterval(() => { if (!document.hidden) loadList().catch(() => {}); }, 5000); }
+    if (!sid) { await loadList(); poll = setInterval(() => { if (!document.hidden) loadList().catch(() => {}); }, 5000); }
     else { await loadSession(true); poll = setInterval(() => { if (!document.hidden) loadSession().catch(() => {}); }, 3000); }
   } catch (e) { if (e.message !== 'auth') show('login'); }
 })();
