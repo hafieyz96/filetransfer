@@ -65,8 +65,7 @@
   /* ---------- Kepala ---------- */
   .navbar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding-top: 10px; gap: 10px; }
   .back { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px; color: var(--tint); font-weight: 500; text-decoration: none; }
-  .btn-new { font-weight: 600; padding: 8px 18px; margin-left: auto; }
-  .btn-new.glass-pill { background: var(--tint); color: #fff; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 18px rgba(10,108,255,.35); }
+  #dlAll:not(.hidden) + #startBtn { margin-top: 12px; }
   .large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin: 6px 4px 6px; }
   .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 4px 16px; }
   .title-input { font-size: clamp(18px, 5.3vw, 24px); text-overflow: ellipsis; font-weight: 700; letter-spacing: -.01em; background: transparent; border: 0; border-bottom: 1.5px dashed rgba(11,18,32,.2); border-radius: 0; padding: 2px 30px 2px 4px; }
@@ -244,12 +243,13 @@
   <!-- Senarai semua session -->
   <section id="list" class="hidden">
     <div class="list-head">
-      <div class="navbar"><h1 class="large-title">SnapOrder</h1><button class="btn-new glass-pill" id="startBtn">+ New</button></div>
+      <div class="navbar"><h1 class="large-title">SnapOrder</h1></div>
       <p class="subtitle">Snap on your phone, download on your PC</p>
     </div>
     <div>
       <div class="glass storage" id="storage"></div>
       <button class="btn-soft hidden" id="dlAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download All Sessions</button>
+      <button class="btn-primary" id="startBtn">+ New</button>
     </div>
     <div>
       <div class="section-head">Sessions</div>
