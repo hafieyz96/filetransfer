@@ -54,7 +54,9 @@
     background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #camCard.camopen .cam { border: 0; border-radius: 0; }
   #camCard.camopen #camMsg, #camCard.camopen #upState, #camCard.camopen #vidState { margin: 10px 16px 0; }
-  #camCard.camopen #vidBtn { display: none; }
+  .rec::after { content: ""; display: block; width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; background: #ef4444; }
+  .rec.on::after { width: 28px; height: 28px; border-radius: 7px; }
+  .rectime { position: absolute; top: 16px; left: 12px; padding: 7px 14px; border-radius: 99px; background: rgba(0,0,0,.55); font-weight: 700; font-variant-numeric: tabular-nums; }
   .camx { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,.4); }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.on { animation: flash .35s ease-out; }
@@ -158,22 +160,27 @@
     <div class="glass" id="camCard">
       <div id="camMsg" class="msg hidden" style="margin-bottom:12px"></div>
       <button class="primary" id="openCam" style="width:100%">📷 Buka Kamera</button>
+      <button id="openVid" style="width:100%;margin-top:10px">🎥 Rakam Video</button>
       <div id="camWrap" class="hidden">
         <div class="cam">
           <video id="video" playsinline muted autoplay></video>
           <div class="flash" id="flash"></div>
           <button class="small camx" id="closeCam" title="Tutup kamera">✕</button>
+          <div class="rectime hidden" id="recTime"></div>
           <div class="controls">
             <button class="small" id="flipBtn" title="Tukar kamera">🔄</button>
             <button class="snap" id="snapBtn" aria-label="Ambil gambar"></button>
+            <button class="snap rec hidden" id="recBtn" aria-label="Mula atau berhenti rakam"></button>
             <span class="small" style="visibility:hidden"></span>
           </div>
         </div>
       </div>
       <p id="upState" class="center" style="margin-top:12px;font-size:.9rem">Gambar terus diupload bila snap.</p>
-      <button id="vidBtn" style="width:100%;margin-top:10px">🎬 Upload Video</button>
-      <input type="file" id="vidInput" class="hidden" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" multiple>
       <div id="vidState" class="storage center hidden"><span id="vidText"></span><div class="bar"><i id="vidBar"></i></div></div>
+      <div id="vidFailed" class="row hidden" style="margin-top:10px">
+        <button class="primary" id="vidRetry">↻ Cuba upload semula</button>
+        <button id="vidSave">⬇ Simpan dalam telefon</button>
+      </div>
     </div>
 
     <div class="glass">
@@ -225,6 +232,7 @@ const API = '/filetransfer/api';
 const sid = (location.pathname.match(/\/filetransfer\/s\/([a-f0-9]{32})/) || [])[1];
 const photoUrl = (n, dl) => `${API}/sessions/${sid}/photos/${n}${dl ? `?download=1&${tzq()}` : ''}`;
 let stream = null, facing = 'environment', busy = false, poll = null, sig = null;
+let camMode = 'photo', recorder = null, recTimer = null, wake = null;
 
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
@@ -445,50 +453,120 @@ $('#delSel').onclick = async () => {
 };
 $('#delSessBtn').onclick = async () => {
   const n = Number($('#count').textContent);
-  if (await delSession(sid, n)) { uploading = false; location.href = '/filetransfer'; }
+  if (await delSession(sid, n)) { leaving = true; location.href = '/filetransfer'; }
 };
 
 function camMsg(t) { const m = $('#camMsg'); m.textContent = t; m.classList.toggle('hidden', !t); }
-async function startCam() {
+async function startCam(mode = camMode) {
   camMsg('');
   if (!navigator.mediaDevices?.getUserMedia) {
     camMsg(window.isSecureContext ? 'Browser ini tak support kamera dalam page.' : 'Kamera dalam browser hanya jalan di HTTPS (atau localhost).');
     return;
   }
   stopCam();
+  camMode = mode;
+  const video = mode === 'video';
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: facing }, width: { ideal: 2048 }, height: { ideal: 1536 }, aspectRatio: { ideal: 4 / 3 } }, audio: false,
-    });
+    if (video) {
+      const v = { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } };
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: true }); }
+      catch { // mikrofon ditolak atau tiada: cuba kamera sahaja
+        stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+        camMsg('Mikrofon tak dibenarkan, video akan dirakam tanpa suara.');
+      }
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 2048 }, height: { ideal: 1536 }, aspectRatio: { ideal: 4 / 3 } }, audio: false,
+      });
+    }
+    $('#snapBtn').classList.toggle('hidden', video);
+    $('#recBtn').classList.toggle('hidden', !video);
+    $('#upState').textContent = video ? 'Tekan butang merah untuk mula rakam, tekan lagi untuk berhenti.' : 'Gambar terus diupload bila snap.';
     $('#video').srcObject = stream;
     await $('#video').play();
     setAr();
     $('#openCam').classList.add('hidden');
+    $('#openVid').classList.add('hidden');
     $('#camWrap').classList.remove('hidden');
     $('#camCard').classList.add('camopen');
   } catch (e) {
     camMsg(e.name === 'NotAllowedError' ? 'Kebenaran kamera ditolak. Benarkan kamera untuk site ini.' : 'Tak dapat buka kamera: ' + (e.message || e.name));
   }
 }
-// sentiasa 4:3 (landscape) atau 3:4 (fon menegak), ikut orientasi video
+// gambar sentiasa 4:3 (landscape) atau 3:4 (fon menegak), ikut orientasi video
 const targetRatio = (v) => (v.videoWidth >= v.videoHeight ? 4 / 3 : 3 / 4);
 function setAr() {
   const v = $('#video');
-  if (v.videoWidth) v.style.setProperty('--ar', targetRatio(v));
+  // video: tunjuk seluruh bingkai yang dirakam
+  if (v.videoWidth) v.style.setProperty('--ar', camMode === 'video' ? v.videoWidth / v.videoHeight : targetRatio(v));
 }
 $('#video').addEventListener('loadedmetadata', setAr);
 $('#video').addEventListener('resize', setAr);
 function stopCam() {
+  stopRec(); // tutup kamera semasa merakam: video tetap disimpan
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   $('#video').srcObject = null;
   $('#camWrap').classList.add('hidden');
   $('#camCard').classList.remove('camopen');
   $('#openCam').classList.remove('hidden');
+  $('#openVid').classList.remove('hidden');
 }
-$('#openCam').onclick = startCam;
+$('#openCam').onclick = () => startCam('photo');
+$('#openVid').onclick = () => startCam('video');
 $('#closeCam').onclick = stopCam;
 $('#flipBtn').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); };
+
+// ---------- Rakam video ----------
+const MAX_REC = 450 * 1024 * 1024; // berhenti sendiri sebelum had server (500MB)
+// MP4 dulu (boleh dibuka di mana-mana); browser yang tak boleh guna WebM
+const recType = () => ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+  .find((t) => window.MediaRecorder?.isTypeSupported(t));
+
+function startRec() {
+  if (!stream || recorder) return;
+  const parts = [], started = Date.now();
+  let size = 0, mr;
+  try {
+    mr = new MediaRecorder(stream, { mimeType: recType(), videoBitsPerSecond: 4000000 }); // ~30MB seminit
+    mr.ondataavailable = (e) => {
+      if (!e.data.size) return;
+      parts.push(e.data); size += e.data.size;
+      if (size > MAX_REC && recorder === mr) stopRec();
+    };
+    mr.onstop = () => {
+      if (recorder === mr) stopRec(); // berhenti sendiri (cth. kamera diambil app lain)
+      const type = (mr.mimeType || parts[0]?.type || 'video/webm').split(';')[0];
+      if (parts.length) queueVideo(new File(parts, `rakaman.${type === 'video/mp4' ? 'mp4' : 'webm'}`, { type, lastModified: started }));
+    };
+    mr.start(1000);
+  } catch (e) { return camMsg('Browser ini tak boleh rakam video: ' + (e.message || e.name)); }
+  recorder = mr;
+  const tick = () => {
+    const t = Math.floor((Date.now() - started) / 1000);
+    $('#recTime').textContent = `🔴 ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  };
+  tick(); recTimer = setInterval(tick, 500);
+  $('#recTime').classList.remove('hidden');
+  $('#recBtn').classList.add('on');
+  $('#flipBtn').disabled = true;
+  // elak skrin telefon padam semasa merakam
+  navigator.wakeLock?.request('screen').then((w) => { if (recorder === mr) wake = w; else w.release(); }).catch(() => {});
+}
+function stopRec() {
+  if (!recorder) return;
+  const mr = recorder;
+  recorder = null;
+  clearInterval(recTimer);
+  $('#recTime').classList.add('hidden');
+  $('#recBtn').classList.remove('on');
+  $('#flipBtn').disabled = false;
+  wake?.release().catch(() => {}); wake = null;
+  if (mr.state !== 'inactive') mr.stop();
+}
+$('#recBtn').onclick = () => (recorder ? stopRec() : startRec());
+// tukar app atau kunci skrin: simpan apa yang dah dirakam
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopRec(); });
 
 $('#snapBtn').onclick = async () => {
   const v = $('#video');
@@ -514,7 +592,8 @@ $('#snapBtn').onclick = async () => {
 
 // ---------- Upload video (dipotong 5MB, sambung semula kalau terputus) ----------
 const CHUNK = 5 * 1024 * 1024;
-let uploading = false;
+let uploading = 0, leaving = false;
+let failed = []; // rakaman yang gagal diupload; hanya ada dalam page ini, jangan buang
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJson = (r) => r.json().catch(() => ({}));
 const videoExt = (f) => {
@@ -556,39 +635,52 @@ async function uploadVideo(file, onProgress) {
   }
 }
 
-$('#vidBtn').onclick = () => $('#vidInput').click();
-$('#vidInput').onchange = async () => {
-  const files = [...$('#vidInput').files];
-  $('#vidInput').value = '';
-  if (!files.length || uploading) return;
-  uploading = true; $('#vidBtn').disabled = true; camMsg('');
+let uploadChain = Promise.resolve();
+function queueVideo(file) { // satu-satu; boleh terus rakam video lain sementara menunggu
+  uploading++;
+  uploadChain = uploadChain.then(() => sendVideo(file)).finally(() => uploading--);
+}
+async function sendVideo(file) {
   $('#vidState').classList.remove('hidden');
-  const errors = [];
-  let ok = 0;
-  for (const [i, file] of files.entries()) {
-    const progress = (p) => {
-      const pct = Math.round(p * 100);
-      $('#vidText').textContent = `Upload video ${i + 1}/${files.length}: ${pct}% (${fmt(file.size)}). Jangan tutup page.`;
-      $('#vidBar').style.width = pct + '%';
-    };
-    try { await uploadVideo(file, progress); ok++; await loadSession(); }
-    catch (e) {
-      if (e.message === 'auth') break;
-      errors.push(`${file.name}: ${e.fatal ? e.message : 'talian terputus, cuba lagi'}`);
-    }
+  const progress = (p) => {
+    const pct = Math.round(p * 100);
+    $('#vidText').textContent = `Upload video: ${pct}% (${fmt(file.size)}). Jangan tutup page.`;
+    $('#vidBar').style.width = pct + '%';
+  };
+  try {
+    await uploadVideo(file, progress);
+    $('#vidBar').style.width = '100%';
+    $('#vidText').textContent = 'Video dah upload ✓';
+    await loadSession().catch(() => {});
+  } catch (e) {
+    failed.push(file);
+    $('#vidBar').style.width = '0';
+    $('#vidText').textContent = 'Gagal upload ✗ Video masih ada, jangan tutup page.';
+    camMsg(e.fatal ? e.message : 'Talian terputus.');
+    renderFailed();
   }
-  uploading = false; $('#vidBtn').disabled = false;
-  $('#vidBar').style.width = ok ? '100%' : '0';
-  $('#vidText').textContent = ok ? `${ok} video dah upload ✓` : 'Gagal upload ✗';
-  if (errors.length) camMsg(errors.join(' | '));
+}
+const renderFailed = () => $('#vidFailed').classList.toggle('hidden', !failed.length);
+$('#vidRetry').onclick = () => {
+  const list = failed;
+  failed = []; renderFailed(); camMsg('');
+  list.forEach(queueVideo);
 };
-addEventListener('beforeunload', (e) => { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
+$('#vidSave').onclick = () => failed.forEach((f, i) => {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: `rakaman-${f.lastModified}-${i + 1}.${videoExt(f)}` });
+  document.body.append(a); a.click(); a.remove();
+});
+addEventListener('beforeunload', (e) => {
+  if (!leaving && (recorder || uploading || failed.length)) { e.preventDefault(); e.returnValue = ''; }
+});
 
 const markDone = async () => {
-  if (uploading) return alert('Tunggu video habis upload dulu.');
+  if (recorder || uploading) return alert('Berhenti rakam dan tunggu video habis upload dulu.');
+  if (failed.length && !confirm('Ada video yang gagal diupload. Kalau teruskan, video tu hilang.')) return;
   if (!confirm('Tandakan session ini Siap? Anda masih boleh tambah gambar kemudian.')) return;
   stopCam();
   await api(`/sessions/${sid}/done`, { method: 'POST' });
+  leaving = true;
   location.href = '/filetransfer';
 };
 $('#doneBtn').onclick = markDone;

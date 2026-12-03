@@ -36,7 +36,7 @@ App Dashboard > WhatsApp > Configuration: set Callback URL + Verify token, subsc
 Isi `WHATSAPP_TOKEN`, `PHONE_NUMBER_ID`, `APP_SECRET` dalam `.env`.
 
 ## Nota
-- Upload video (Kamera Session) dihantar dalam potongan 5MB sebab Cloudflare hadkan saiz request. Maksimum 500MB satu video
+- Video yang dirakam dalam page (Kamera Session) dihantar dalam potongan 5MB sebab Cloudflare hadkan saiz request. Maksimum 500MB satu video
   (`MAX_VIDEO_MB` dalam `.env`), dan server sentiasa tinggalkan 500MB ruang disk kosong (`DISK_RESERVE_MB`).
 - 512MB RAM tipis untuk ffmpeg; resize ke 1GB disyorkan (atau tambah swap).
 - Tier bayar (AI): gantikan `enhanceFree` dalam `lib/enhance.js`.
