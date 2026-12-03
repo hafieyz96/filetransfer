@@ -661,7 +661,13 @@ $('#delSessBtn').onclick = async () => {
 };
 
 function camMsg(t) { const m = $('#camMsg'); m.textContent = t; m.classList.toggle('hidden', !t); }
+let camStarting = false;
 async function startCam(mode = camMode) {
+  if (camStarting) return;
+  camStarting = true;
+  try { await openStream(mode); } finally { camStarting = false; }
+}
+async function openStream(mode) {
   camMsg('');
   if (!navigator.mediaDevices?.getUserMedia) {
     camMsg(window.isSecureContext ? "This browser doesn't support the in-page camera." : 'The browser camera only works over HTTPS (or localhost).');
@@ -776,55 +782,40 @@ $('#recBtn').onclick = () => (recorder ? stopRec() : startRec());
 // tukar app atau kunci skrin: simpan apa yang dah dirakam
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopRec(); });
 
-// ---------- Title dari label pada gambar pertama (OCR percuma, dalam telefon) ----------
-let ocrScript = null, labelJob = null;
-const loadOcr = () => (ocrScript ||= new Promise((res, rej) => {
-  const el = Object.assign(document.createElement('script'), { src: '/filetransfer/ocr/lib/tesseract.min.js', onload: res });
-  el.onerror = () => { ocrScript = null; el.remove(); rej(new Error('ocr')); };
-  document.head.append(el);
-}));
-// Gambar yang sama dibaca beberapa kali dengan saiz dan kontras berbeza; satu bacaan sahaja selalu tersilap
-const OCR_PASSES = [[2000, 1.2], [1600, 1.4], [1600, 1], [1400, 1]]; // [sisi panjang px, kontras]
-const OCR_TURNS = [0, 90, 270, 180]; // tegak dulu; kemudian label yang melintang atau terbalik
+// ---------- Title dari gambar pertama (PaddleOCR percuma, dalam telefon; fail dalam public/ocr) ----------
+const OCR_BASE = '/filetransfer/ocr';
 const OCR_TIMEOUT_MS = 90000;
-// hitam putih + kontras dikira sendiri: Safari iPhone tak jalankan ctx.filter
-function ocrImage(shot, long, contrast, turn) {
-  const k = long / Math.max(shot.width, shot.height);
+const OCR_SIDE = 1600; // sisi panjang gambar yang dibaca
+let labelJob = null;
+async function createReader() {
+  const { PaddleOCR } = await import(`${OCR_BASE}/paddle.js`);
+  const url = (p) => location.origin + OCR_BASE + p;
+  return PaddleOCR.create({
+    textDetectionModelName: 'PP-OCRv6_tiny_det', textDetectionModelAsset: { url: url('/models/PP-OCRv6_tiny_det_onnx_infer.tar') },
+    textRecognitionModelName: 'PP-OCRv6_tiny_rec', textRecognitionModelAsset: { url: url('/models/PP-OCRv6_tiny_rec_onnx_infer.tar') },
+    worker: true, ortOptions: { backend: 'wasm', wasmPaths: url('/ort/') },
+  });
+}
+function turnedCanvas(shot, turn) {
+  const k = Math.min(1, OCR_SIDE / Math.max(shot.width, shot.height));
   const w = Math.round(shot.width * k), h = Math.round(shot.height * k);
   const c = Object.assign(document.createElement('canvas'), { width: turn % 180 ? h : w, height: turn % 180 ? w : h });
-  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const ctx = c.getContext('2d');
   ctx.translate(c.width / 2, c.height / 2);
   ctx.rotate((turn * Math.PI) / 180);
   ctx.drawImage(shot, -w / 2, -h / 2, w, h);
-  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
-  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] - 127.5) * contrast + 127.5;
-  ctx.putImageData(img, 0, 0);
   return c;
 }
-// dua bacaan dah sepakat: tak payah teruskan, jimat masa di telefon
-function agreed(texts) {
-  const reads = texts.map(labelParts).filter(Boolean);
-  const so = mostRead(reads.map((r) => r.so));
-  return !!so && reads.filter((r) => r.so === so).length >= 2 && reads.some((r) => r.model) && reads.some((r) => r.customer);
-}
-async function readLabel(shot) {
-  await loadOcr();
-  const base = location.origin + '/filetransfer/ocr';
-  const w = await Tesseract.createWorker('eng', 1, { workerPath: base + '/lib/worker.min.js', corePath: base + '/core', langPath: base + '/lang' });
-  try {
-    for (const turn of OCR_TURNS) {
-      const texts = [];
-      for (const [long, contrast] of OCR_PASSES) {
-        texts.push((await w.recognize(ocrImage(shot, long, contrast, turn))).data.text);
-        if (agreed(texts) || (turn && !labelParts(texts[0]))) break; // arah salah: terus cuba arah lain
-      }
-      const title = labelTitle(texts);
-      if (title) return title;
-    }
-    return '';
-  } finally { await w.terminate(); }
-}
-// MODEL, CUSTOMER dan S/O NO. daripada satu bacaan; null kalau bukan label
+// kotak teks yang dibaca dengan yakin; w/h ikut bucu atas-kiri, atas-kanan, bawah-kiri
+const textBoxes = (items) => {
+  const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  return items.filter((i) => i.score >= 0.5 && i.text.trim())
+    .map((i) => ({ text: i.text.trim(), score: i.score, w: len(i.poly[0], i.poly[1]), h: len(i.poly[0], i.poly[3]) }));
+};
+// bukan label: tulisan paling besar
+const biggestText = (boxes) => boxes.filter((b) => b.score >= 0.8 && b.text.replace(/[^A-Za-z0-9]/g, '').length >= 3)
+  .sort((a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h))[0];
+// MODEL, CUSTOMER dan S/O NO. daripada baris yang dibaca; null kalau bukan label
 function labelParts(text) {
   const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const so = text.match(/\bS\s*[\/|Il1]?\s*[O0]\s*N[O0]\b[^\dA-Za-z]{0,5}(\d{4,8})/i)?.[1] || '';
@@ -835,30 +826,41 @@ function labelParts(text) {
   const start = lines.findIndex((l) => /SDN|BHD/i.test(l)) + 1;
   const letters = (l) => l.replace(/[^A-Za-z]/g, '').length;
   const customer = (end > start ? lines.slice(start, end) : [])
-    .filter((l) => !/Tel\b|Fax|Email|Website|www|CUSTOMER/i.test(l))
+    .filter((l) => !/Tel\b|Fax|Ema|@|Website|www|CUSTOMER/i.test(l))
     .map((l) => l.split('(')[0].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.&]+$/g, ''))
     .filter((l) => letters(l) >= 8)
     .sort((a, b) => letters(b) - letters(a))[0] || '';
   return { model, customer, so };
 }
-// nilai paling kerap; kalau seri, ambil bacaan yang lebih awal
-function mostRead(values) {
-  const n = new Map();
-  for (const v of values) if (v) n.set(v, (n.get(v) || 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
-}
-// "MODEL CUSTOMER SO 123456" daripada semua bacaan; '' kalau gambar tu bukan label
-function labelTitle(texts) {
-  const reads = texts.map(labelParts).filter(Boolean);
-  if (!reads.length) return '';
-  const models = reads.map((r) => r.model).filter(Boolean);
-  // "CST0601" dikira sama dengan "CST0601-1": hujung "-1" selalu tercicir
-  const model = mostRead(models.map((m) => models.find((x) => x.startsWith(m + '-')) || m));
-  const so = mostRead(reads.map((r) => r.so));
-  const customer = reads.find((r) => r.customer)?.customer || '';
+// "MODEL CUSTOMER SO 123456"
+function labelTitle({ model, customer, so }) {
   const tail = so ? `SO ${so}` : '';
   const room = 80 - model.length - tail.length - 2; // had nama session 80 aksara
   return [model, customer.slice(0, room).trim(), tail].filter(Boolean).join(' ');
+}
+async function readLabel(shot) {
+  const reader = await createReader();
+  try {
+    let plain = '', partial = '';
+    for (const turn of [0, 90, 270, 180]) { // tegak dulu; kemudian label yang melintang atau terbalik
+      const [result] = await reader.predict(await toJpeg(turnedCanvas(shot, turn), 0.92));
+      const boxes = textBoxes(result.items);
+      const long = boxes.filter((b) => b.text.length > 3);
+      const sideways = long.filter((b) => b.h > b.w).length > long.length / 2;
+      const text = boxes.map((b) => b.text).join('\n');
+      const parts = sideways ? null : labelParts(text);
+      if (parts?.so && parts.model && parts.customer) return labelTitle(parts);
+      if (parts) partial ||= labelTitle(parts);
+      if (turn === 0) {
+        if (!boxes.length) return ''; // tiada tulisan langsung
+        const big = biggestText(boxes);
+        plain = big?.text.slice(0, 80) || '';
+        // jelas bukan label dan tulisannya tegak: tak payah cuba arah lain
+        if (!sideways && big?.score >= 0.9 && !/SDN|BHD|SERIAL|MODEL|CUSTOMER/i.test(text)) return plain;
+      }
+    }
+    return partial || plain;
+  } finally { await reader.dispose(); }
 }
 let labelBusy = false;
 function labelNote(text, bad) {
