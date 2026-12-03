@@ -27,9 +27,12 @@
     background-attachment: fixed;
     padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
   }
-  /* PWA di iPhone: jalur warna di belakang jam dan bateri, supaya isi yang di-scroll tak nampak kabur di situ.
-     Tingginya 0 pada skrin tanpa kawasan status bar. */
-  body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 20; height: calc(env(safe-area-inset-top) * 1.25); background: linear-gradient(#D9E6EF 80%, rgba(217,230,239,0)); pointer-events: none; }
+  /* PWA di iPhone: jalur warna pejal di belakang jam dan bateri, ganti kesan kabur iOS.
+     iOS hanya ambil elemen sebenar yang fixed dengan background-color; gradient dan ::before diabaikan. */
+  .statusbar { display: none; }
+  @media (display-mode: standalone) {
+    .statusbar { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 20; height: calc(env(safe-area-inset-top) + 6px); background-color: #D9E6EF; }
+  }
   #camCard { scroll-margin-top: env(safe-area-inset-top); }
   main { max-width: 430px; margin: 0 auto; padding-bottom: 40px; }
   h1, h2, p { margin: 0; }
@@ -221,6 +224,7 @@
 </style>
 </head>
 <body>
+<div class="statusbar" aria-hidden="true"></div>
 <main>
 
   <!-- Log masuk -->
