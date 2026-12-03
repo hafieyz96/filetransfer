@@ -75,6 +75,7 @@
   .title-input::placeholder { color: var(--ink); opacity: 1; }
   .title-input:focus { border-bottom-color: var(--tint); }
   .name-state { min-height: 1.2em; font-size: 13px; color: var(--ink-2); padding: 0 4px; }
+  .name-state.err { color: var(--danger); }
   .detail-sub { color: var(--ink-2); font-size: 15px; margin: 0 4px 14px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 11px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); white-space: nowrap; }
   .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(52,199,89,.22); }
@@ -564,6 +565,7 @@ async function saveName() {
   clearTimeout(nameTimer);
   if (!nameDirty) return;
   $('#nameState').textContent = 'Saving…';
+  $('#nameState').classList.remove('err');
   try {
     const r = await api(`/sessions/${sid}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#nameInput').value }), keepalive: true });
     if (!r.ok) throw new Error('fail');
@@ -783,21 +785,43 @@ const loadOcr = () => (ocrScript ||= new Promise((res, rej) => {
 }));
 // Gambar yang sama dibaca beberapa kali dengan saiz dan kontras berbeza; satu bacaan sahaja selalu tersilap
 const OCR_PASSES = [[2000, 1.2], [1600, 1.4], [1600, 1], [1400, 1]]; // [sisi panjang px, kontras]
-async function readTexts(shot) {
+const OCR_TURNS = [0, 90, 270, 180]; // tegak dulu; kemudian label yang melintang atau terbalik
+const OCR_TIMEOUT_MS = 90000;
+// hitam putih + kontras dikira sendiri: Safari iPhone tak jalankan ctx.filter
+function ocrImage(shot, long, contrast, turn) {
+  const k = long / Math.max(shot.width, shot.height);
+  const w = Math.round(shot.width * k), h = Math.round(shot.height * k);
+  const c = Object.assign(document.createElement('canvas'), { width: turn % 180 ? h : w, height: turn % 180 ? w : h });
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((turn * Math.PI) / 180);
+  ctx.drawImage(shot, -w / 2, -h / 2, w, h);
+  const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] - 127.5) * contrast + 127.5;
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+// dua bacaan dah sepakat: tak payah teruskan, jimat masa di telefon
+function agreed(texts) {
+  const reads = texts.map(labelParts).filter(Boolean);
+  const so = mostRead(reads.map((r) => r.so));
+  return !!so && reads.filter((r) => r.so === so).length >= 2 && reads.some((r) => r.model) && reads.some((r) => r.customer);
+}
+async function readLabel(shot) {
   await loadOcr();
   const base = location.origin + '/filetransfer/ocr';
   const w = await Tesseract.createWorker('eng', 1, { workerPath: base + '/lib/worker.min.js', corePath: base + '/core', langPath: base + '/lang' });
   try {
-    const texts = [];
-    for (const [long, contrast] of OCR_PASSES) {
-      const k = long / Math.max(shot.width, shot.height);
-      const c = Object.assign(document.createElement('canvas'), { width: Math.round(shot.width * k), height: Math.round(shot.height * k) });
-      const ctx = c.getContext('2d');
-      ctx.filter = `grayscale(1) contrast(${contrast})`;
-      ctx.drawImage(shot, 0, 0, c.width, c.height);
-      texts.push((await w.recognize(c)).data.text);
+    for (const turn of OCR_TURNS) {
+      const texts = [];
+      for (const [long, contrast] of OCR_PASSES) {
+        texts.push((await w.recognize(ocrImage(shot, long, contrast, turn))).data.text);
+        if (agreed(texts) || (turn && !labelParts(texts[0]))) break; // arah salah: terus cuba arah lain
+      }
+      const title = labelTitle(texts);
+      if (title) return title;
     }
-    return texts;
+    return '';
   } finally { await w.terminate(); }
 }
 // MODEL, CUSTOMER dan S/O NO. daripada satu bacaan; null kalau bukan label
@@ -836,19 +860,27 @@ function labelTitle(texts) {
   const room = 80 - model.length - tail.length - 2; // had nama session 80 aksara
   return [model, customer.slice(0, room).trim(), tail].filter(Boolean).join(' ');
 }
+let labelBusy = false;
+function labelNote(text, bad) {
+  if (nameDirty) return;
+  $('#nameState').textContent = text;
+  $('#nameState').classList.toggle('err', !!bad); // merah kalau tak dapat dibaca
+}
 async function titleFromLabel(shot) {
   const noName = () => !$('#nameInput').value.trim() && document.activeElement !== $('#nameInput');
-  const note = (t) => { if (!nameDirty) $('#nameState').textContent = t; };
   if (!noName()) return; // pengguna dah letak nama sendiri
-  note('Reading label…');
+  labelBusy = true;
+  labelNote('Reading label…');
+  let timer;
   try {
-    const title = labelTitle(await readTexts(shot));
-    if (!title) return note('No label found');
-    if (!noName()) return note('');
+    const title = await Promise.race([readLabel(shot), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('took too long')), OCR_TIMEOUT_MS); })]);
+    if (!noName()) return labelNote('');
+    if (!title) return labelNote('Text not detected', true);
     $('#nameInput').value = title;
     nameDirty = true;
     await saveName();
-  } catch { note('Could not read label'); }
+  } catch (e) { labelNote(`Text not detected (${e?.message || e})`, true); }
+  finally { clearTimeout(timer); labelBusy = false; }
 }
 
 // Gambar diupload di belakang, satu-satu ikut turutan, supaya boleh terus snap
@@ -861,12 +893,12 @@ function makeThumb(shot) {
   return toJpeg(c, 0.7);
 }
 const showPending = () => { $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`; };
-function queuePhoto(file, thumb, ocrShot) {
+function queuePhoto(file, thumb) {
   pendingPhotos++;
   showPending();
-  photoChain = photoChain.then(() => sendPhoto(file, thumb, ocrShot));
+  photoChain = photoChain.then(() => sendPhoto(file, thumb));
 }
-async function sendPhoto(file, thumb, ocrShot) {
+async function sendPhoto(file, thumb) {
   let ok = false;
   try {
     const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: file });
@@ -879,7 +911,6 @@ async function sendPhoto(file, thumb, ocrShot) {
       await api(`/sessions/${sid}/photos/${j.name}/thumb`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb }).catch(() => {});
     }
     await loadSession().catch(() => {});
-    if (ocrShot) labelJob = titleFromLabel(ocrShot); // tak ditunggu
   } catch (e) {
     if (!ok && e.message !== 'auth') {
       failed.push(file); renderFailed();
@@ -906,7 +937,8 @@ $('#snapBtn').onclick = async () => {
     c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
     const firstPhoto = sig !== null && !pendingPhotos && photoNames.every(isVideo);
     const [blob, thumb] = await Promise.all([toJpeg(c, 0.92), makeThumb(c)]);
-    queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb, firstPhoto ? c : null);
+    queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb);
+    if (firstPhoto) labelJob = titleFromLabel(c); // tak ditunggu, boleh terus snap
   } catch (e) { camMsg('Could not take the photo: ' + (e.message || e.name)); }
   busy = false;
 };
@@ -1014,11 +1046,14 @@ $('#zipBtn').onclick = (e) => {
 };
 
 // iPhone tak selalu tunjuk amaran bila tinggalkan page, jadi tunggu upload gambar habis dulu
+let backWaiting = false;
 $('.back').onclick = async (e) => {
-  if (!pendingPhotos) return;
+  if (!pendingPhotos && (!labelBusy || backWaiting)) return;
   e.preventDefault();
-  toast('Finishing upload…');
+  backWaiting = true;
+  toast(pendingPhotos ? 'Finishing upload…' : 'Reading label… tap again to skip');
   await photoChain;
+  await labelJob;
   if (!failed.length) location.href = '/filetransfer';
 };
 
