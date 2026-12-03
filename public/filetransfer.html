@@ -53,7 +53,8 @@
   #camCard.camopen { width: 100vw; position: relative; left: 50%; transform: translateX(-50%); padding: 0; border: 0; border-radius: 0;
     background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #camCard.camopen .cam { border: 0; border-radius: 0; }
-  #camCard.camopen #camMsg, #camCard.camopen #upState { margin: 10px 16px 0; }
+  #camCard.camopen #camMsg, #camCard.camopen #upState, #camCard.camopen #vidState { margin: 10px 16px 0; }
+  #camCard.camopen #vidBtn { display: none; }
   .camx { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,.4); }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.on { animation: flash .35s ease-out; }
@@ -69,7 +70,10 @@
   .tile { position: relative; background: rgba(255,255,255,.1); border: 1px solid var(--edge); border-radius: 18px; overflow: hidden; display: grid; }
   .tile.sel { outline: 3px solid #a3e635; outline-offset: -3px; }
   .tile img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: pointer; }
-  .tile input.chk { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; padding: 0; margin: 0; border-radius: 9px; cursor: pointer;
+  .vthumb { position: relative; aspect-ratio: 1; background: #000; cursor: pointer; overflow: hidden; }
+  .vthumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .vthumb span { position: absolute; left: 8px; bottom: 8px; font-size: .75rem; padding: 3px 9px; border-radius: 99px; background: rgba(0,0,0,.6); }
+  .tile input.chk { z-index: 1; position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; padding: 0; margin: 0; border-radius: 9px; cursor: pointer;
     -webkit-appearance: none; appearance: none; border: 2px solid #fff; background: rgba(0,0,0,.35); backdrop-filter: blur(4px); }
   .tile input.chk:checked { background: #a3e635; border-color: #a3e635; }
   .tile input.chk:checked::after { content: "✓"; display: block; text-align: center; line-height: 24px; color: #1a2e05; font-weight: 800; }
@@ -82,6 +86,8 @@
   .botnav > * { flex: 0 0 auto; }
   .lb { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
     background: rgba(15,8,40,.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .lb video { max-width: 92vw; max-height: 80vh; border-radius: 18px; background: #000; }
+  .lb .msg { max-width: 80vw; }
   .lb img { max-width: 92vw; max-height: 86vh; object-fit: contain; border-radius: 18px; border: 1px solid var(--edge); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
   .lbx, .lbn { position: absolute; width: 48px; height: 48px; padding: 0; border-radius: 50%; font-size: 1.3rem; }
   .lbx { top: max(16px, env(safe-area-inset-top)); right: 16px; }
@@ -165,15 +171,18 @@
         </div>
       </div>
       <p id="upState" class="center" style="margin-top:12px;font-size:.9rem">Gambar terus diupload bila snap.</p>
+      <button id="vidBtn" style="width:100%;margin-top:10px">🎬 Upload Video</button>
+      <input type="file" id="vidInput" class="hidden" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" multiple>
+      <div id="vidState" class="storage center hidden"><span id="vidText"></span><div class="bar"><i id="vidBar"></i></div></div>
     </div>
 
     <div class="glass">
       <div class="row" style="margin-bottom:14px">
-        <b>Gambar (<span id="count">0</span>)</b>
+        <b>Gambar &amp; Video (<span id="count">0</span>)</b>
         <button id="selAll" class="hidden">Pilih semua</button>
         <a class="btn primary hidden" id="zipBtn">⬇ Muat turun semua (ZIP)</a>
       </div>
-      <p style="margin-bottom:12px;font-size:.85rem">Gambar dipadam automatik selepas dimuat turun.</p>
+      <p style="margin-bottom:12px;font-size:.85rem">Gambar dan video dipadam automatik selepas dimuat turun.</p>
       <div class="grid" id="grid"></div>
     </div>
 
@@ -196,7 +205,7 @@
   <section id="ended" class="hidden">
     <div class="glass center">
       <h1>✅ Selesai</h1>
-      <p style="margin:6px 0 18px">Session ini dah tamat dan gambar dah dipadam.</p>
+      <p style="margin:6px 0 18px">Session ini dah tamat dan fail dah dipadam.</p>
       <a class="btn primary" href="/filetransfer" style="width:100%">Ke senarai session</a>
     </div>
   </section>
@@ -206,6 +215,8 @@
   <button class="lbx" id="lbClose" aria-label="Tutup">✕</button>
   <button class="lbn prev" id="lbPrev" aria-label="Sebelum">‹</button>
   <img id="lbImg" alt="">
+  <video id="lbVid" class="hidden" controls playsinline></video>
+  <p id="lbErr" class="msg hidden">Browser ni tak boleh mainkan video ni, tapi masih boleh dimuat turun.</p>
   <button class="lbn next" id="lbNext" aria-label="Seterusnya">›</button>
 </div>
 <script>
@@ -218,6 +229,9 @@ let stream = null, facing = 'environment', busy = false, poll = null, sig = null
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
   .replace(/\b(am|pm)\b/, (m) => m.toUpperCase());
+const isVideo = (n) => !n.endsWith('.jpg');
+const countText = (total, videos = 0) =>
+  [total - videos && `${total - videos} gambar`, videos && `${videos} video`].filter(Boolean).join(' · ') || '0 gambar';
 function show(name) { for (const s of ['login', 'list', 'session', 'ended']) $('#' + s).classList.toggle('hidden', s !== name); }
 
 async function api(path, opts) {
@@ -249,10 +263,10 @@ function download(path) {
 }
 const tzq = () => `tz=${new Date().getTimezoneOffset()}`;
 const confirmDownload = (what) =>
-  confirm(`Download ${what}?\n\nGambar akan DIPADAM dari server selepas muat turun selesai. Semak fail ZIP tu dah elok.`);
-let totalPhotos = 0, totalSessions = 0;
+  confirm(`Download ${what}?\n\nGambar/video akan DIPADAM dari server selepas muat turun selesai. Semak fail ZIP tu dah elok.`);
+let totalPhotos = 0, totalVideos = 0, totalSessions = 0;
 $('#dlAll').onclick = () => {
-  if (confirmDownload(`semua ${totalPhotos} gambar daripada ${totalSessions} session`)) download(`/zip?${tzq()}`);
+  if (confirmDownload(`semua ${countText(totalPhotos, totalVideos)} daripada ${totalSessions} session`)) download(`/zip?${tzq()}`);
 };
 
 async function loadList() {
@@ -261,8 +275,9 @@ async function loadList() {
   const withPhotos = j.sessions.filter((s) => s.count);
   totalSessions = withPhotos.length;
   totalPhotos = withPhotos.reduce((a, s) => a + s.count, 0);
+  totalVideos = withPhotos.reduce((a, s) => a + (s.videos || 0), 0);
   $('#dlAll').classList.toggle('hidden', !totalPhotos);
-  $('#dlAll').textContent = `⬇ Download All Sessions (${totalPhotos} gambar)`;
+  $('#dlAll').textContent = `⬇ Download All Sessions (${countText(totalPhotos, totalVideos)})`;
   const box = $('#sessions');
   if (!j.sessions.length) { box.innerHTML = '<p>Belum ada session. Tekan "Mula Session Baru".</p>'; return; }
   box.replaceChildren(...j.sessions.map((s) => {
@@ -272,10 +287,10 @@ async function loadList() {
     const a = Object.assign(document.createElement('a'), { className: 'info', href: `/filetransfer/s/${s.id}` });
     const b = Object.assign(document.createElement('b'), { textContent: s.name || fmtDate(s.created) });
     const badge = Object.assign(document.createElement('span'), { className: 'badge' + (s.done ? '' : ' live'), textContent: s.done ? 'Siap' : 'Sedang berjalan' });
-    const small = Object.assign(document.createElement('small'), { textContent: (s.name ? fmtDate(s.created) + ' · ' : '') + `${s.count} gambar · ${fmt(s.size)}` });
+    const small = Object.assign(document.createElement('small'), { textContent: (s.name ? fmtDate(s.created) + ' · ' : '') + `${countText(s.count, s.videos)} · ${fmt(s.size)}` });
     a.append(b, badge, document.createElement('br'), small);
     const dl = Object.assign(document.createElement('button'), { className: 'dl primary', textContent: '⬇ Download All', disabled: !s.count });
-    dl.onclick = () => { if (confirmDownload(`${s.count} gambar daripada session ${s.name || fmtDate(s.created)}`)) download(`/sessions/${s.id}/zip?${tzq()}`); };
+    dl.onclick = () => { if (confirmDownload(`${countText(s.count, s.videos)} daripada session ${s.name || fmtDate(s.created)}`)) download(`/sessions/${s.id}/zip?${tzq()}`); };
     const trash = Object.assign(document.createElement('button'), { className: 'trash danger', title: 'Padam session', textContent: '🗑' });
     const acts = Object.assign(document.createElement('div'), { className: 'acts' });
     acts.append(dl, trash);
@@ -285,7 +300,7 @@ async function loadList() {
   }));
 }
 async function delSession(sessionId, count) {
-  if (!confirm(`Padam session ini${count ? ` dan ${count} gambar` : ''}? Tak boleh diundur.`)) return false;
+  if (!confirm(`Padam session ini${count ? ` dan ${count} fail (gambar/video)` : ''}? Tak boleh diundur.`)) return false;
   const r = await api(`/sessions/${sessionId}`, { method: 'DELETE' });
   if (!r.ok) { alert('Gagal padam'); return false; }
   return true;
@@ -324,13 +339,19 @@ async function loadSession(first) {
     $('#grid').replaceChildren(...(s.photos.length ? s.photos.map((p) => {
       const t = document.createElement('div'); t.className = 'tile'; t.dataset.name = p.name;
       const chk = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'chk', checked: selected.has(p.name) });
-      const img = Object.assign(new Image(), { src: photoUrl(p.name), alt: '', loading: 'lazy' });
+      let media;
+      if (isVideo(p.name)) {
+        media = Object.assign(document.createElement('div'), { className: 'vthumb' });
+        // #t=0.1 supaya telefon tunjuk bingkai pertama, bukan kotak hitam
+        const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'metadata', src: photoUrl(p.name) + '#t=0.1' });
+        media.append(v, Object.assign(document.createElement('span'), { textContent: `▶ ${fmt(p.size)}` }));
+      } else media = Object.assign(new Image(), { src: photoUrl(p.name), alt: '', loading: 'lazy' });
       const a = Object.assign(document.createElement('a'), { className: 'btn', href: photoUrl(p.name, true), textContent: '⬇ Muat turun' });
       const toggle = (on) => { on ? selected.add(p.name) : selected.delete(p.name); chk.checked = on; updateSel(); };
       chk.onchange = () => toggle(chk.checked);
-      img.onclick = () => openLb(p.name);
-      t.append(chk, img, a); return t;
-    }) : [Object.assign(document.createElement('p'), { textContent: 'Belum ada gambar.' })]));
+      media.onclick = () => openLb(p.name);
+      t.append(chk, media, a); return t;
+    }) : [Object.assign(document.createElement('p'), { textContent: 'Belum ada gambar atau video.' })]));
   }
   updateSel();
   show('session');
@@ -356,8 +377,26 @@ addEventListener('pagehide', saveName);
 
 // ---------- Paparan gambar (dalam page) ----------
 let photoNames = [], lbName = null;
-function openLb(n) { lbName = n; $('#lbImg').src = photoUrl(n); $('#lb').classList.remove('hidden'); }
-function closeLb() { lbName = null; $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
+function stopLbVideo() {
+  const v = $('#lbVid');
+  v.pause(); v.removeAttribute('src'); v.load();
+}
+function openLb(n) {
+  lbName = n;
+  const video = isVideo(n);
+  stopLbVideo();
+  $('#lbErr').classList.add('hidden');
+  $('#lbImg').classList.toggle('hidden', video);
+  $('#lbVid').classList.toggle('hidden', !video);
+  if (video) { $('#lbImg').removeAttribute('src'); $('#lbVid').src = photoUrl(n); $('#lbVid').play().catch(() => {}); }
+  else $('#lbImg').src = photoUrl(n);
+  $('#lb').classList.remove('hidden');
+}
+function closeLb() { lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
+$('#lbVid').onerror = () => {
+  if (!$('#lbVid').getAttribute('src')) return;
+  $('#lbVid').classList.add('hidden'); $('#lbErr').classList.remove('hidden');
+};
 function stepLb(d) {
   const i = photoNames.indexOf(lbName);
   if (i >= 0 && photoNames.length) openLb(photoNames[(i + d + photoNames.length) % photoNames.length]);
@@ -368,7 +407,7 @@ $('#lbNext').onclick = () => stepLb(1);
 $('#lb').onclick = (e) => { if (e.target === $('#lb')) closeLb(); };
 document.addEventListener('keydown', (e) => {
   if (!lbName) return;
-  if (e.key === 'Escape') closeLb(); else if (e.key === 'ArrowLeft') stepLb(-1); else if (e.key === 'ArrowRight') stepLb(1);
+  if (e.key === 'Escape') closeLb(); else if (e.target === $('#lbVid')) return; else if (e.key === 'ArrowLeft') stepLb(-1); else if (e.key === 'ArrowRight') stepLb(1);
 });
 
 // ---------- Pilihan / bulk ----------
@@ -398,7 +437,7 @@ $('#dlSel').onclick = () => {
   document.body.append(a); a.click(); a.remove();
 };
 $('#delSel').onclick = async () => {
-  if (!confirm(`Padam ${selected.size} gambar? Tak boleh diundur.`)) return;
+  if (!confirm(`Padam ${selected.size} fail? Tak boleh diundur.`)) return;
   const r = await api(`/sessions/${sid}/photos/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names: [...selected] }) });
   if (!r.ok) return alert('Gagal padam');
   selected.clear();
@@ -406,7 +445,7 @@ $('#delSel').onclick = async () => {
 };
 $('#delSessBtn').onclick = async () => {
   const n = Number($('#count').textContent);
-  if (await delSession(sid, n)) location.href = '/filetransfer';
+  if (await delSession(sid, n)) { uploading = false; location.href = '/filetransfer'; }
 };
 
 function camMsg(t) { const m = $('#camMsg'); m.textContent = t; m.classList.toggle('hidden', !t); }
@@ -473,7 +512,80 @@ $('#snapBtn').onclick = async () => {
   busy = false; $('#snapBtn').disabled = false;
 };
 
+// ---------- Upload video (dipotong 5MB, sambung semula kalau terputus) ----------
+const CHUNK = 5 * 1024 * 1024;
+let uploading = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const readJson = (r) => r.json().catch(() => ({}));
+const videoExt = (f) => {
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (['mp4', 'mov', 'm4v', 'webm', '3gp'].includes(ext)) return ext;
+  return { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp' }[f.type] || ext;
+};
+const fatal = (msg) => Object.assign(new Error(msg || 'Gagal upload'), { fatal: true });
+
+async function uploadVideo(file, onProgress) {
+  const base = `/sessions/${sid}/videos`;
+  const start = await api(`${base}?${new URLSearchParams({ size: file.size, ext: videoExt(file), taken: file.lastModified })}`, { method: 'POST' });
+  const info = await readJson(start);
+  if (!start.ok) throw fatal(info.error);
+  const url = `${base}/${info.name}`;
+  let offset = 0, fails = 0;
+  try {
+    for (;;) {
+      onProgress(offset / file.size);
+      try {
+        const done = offset >= file.size;
+        const r = done
+          ? await api(`${url}/finish?size=${file.size}`, { method: 'POST' })
+          : await api(`${url}?offset=${offset}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file.slice(offset, offset + CHUNK) });
+        const j = await readJson(r);
+        if (r.ok && done) return;
+        if (r.ok) { offset = j.offset; fails = 0; continue; }
+        if (r.status === 409) offset = j.offset; // server beritahu sambung dari mana
+        else if (r.status < 500 || r.status === 507) throw fatal(j.error);
+        throw new Error(j.error || 'Gagal upload');
+      } catch (e) {
+        if (e.fatal || e.message === 'auth' || ++fails > 6) throw e;
+        await sleep(1500 * fails); // talian terputus: tunggu, cuba lagi
+      }
+    }
+  } catch (e) {
+    api(url, { method: 'DELETE' }).catch(() => {}); // buang fail separuh di server
+    throw e;
+  }
+}
+
+$('#vidBtn').onclick = () => $('#vidInput').click();
+$('#vidInput').onchange = async () => {
+  const files = [...$('#vidInput').files];
+  $('#vidInput').value = '';
+  if (!files.length || uploading) return;
+  uploading = true; $('#vidBtn').disabled = true; camMsg('');
+  $('#vidState').classList.remove('hidden');
+  const errors = [];
+  let ok = 0;
+  for (const [i, file] of files.entries()) {
+    const progress = (p) => {
+      const pct = Math.round(p * 100);
+      $('#vidText').textContent = `Upload video ${i + 1}/${files.length}: ${pct}% (${fmt(file.size)}). Jangan tutup page.`;
+      $('#vidBar').style.width = pct + '%';
+    };
+    try { await uploadVideo(file, progress); ok++; await loadSession(); }
+    catch (e) {
+      if (e.message === 'auth') break;
+      errors.push(`${file.name}: ${e.fatal ? e.message : 'talian terputus, cuba lagi'}`);
+    }
+  }
+  uploading = false; $('#vidBtn').disabled = false;
+  $('#vidBar').style.width = ok ? '100%' : '0';
+  $('#vidText').textContent = ok ? `${ok} video dah upload ✓` : 'Gagal upload ✗';
+  if (errors.length) camMsg(errors.join(' | '));
+};
+addEventListener('beforeunload', (e) => { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
+
 const markDone = async () => {
+  if (uploading) return alert('Tunggu video habis upload dulu.');
   if (!confirm('Tandakan session ini Siap? Anda masih boleh tambah gambar kemudian.')) return;
   stopCam();
   await api(`/sessions/${sid}/done`, { method: 'POST' });
