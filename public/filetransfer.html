@@ -437,7 +437,7 @@ function download(path) {
 }
 const tzq = () => `tz=${new Date().getTimezoneOffset()}`;
 const confirmDownload = (what) =>
-  confirm(`Download ${what}?\n\nThe files will be DELETED from the server once the download finishes. Check that the ZIP file is OK.`);
+  confirm(`Download ${what}?\n\nThe files will be DELETED from the server once the download finishes, and a session with no files left is removed. Check that the ZIP file is OK.`);
 let totalPhotos = 0, totalVideos = 0, totalSessions = 0, listSig = null;
 $('#dlAll').onclick = () => {
   if (confirmDownload(`all ${countText(totalPhotos, totalVideos)} from ${plural(totalSessions, 'session')}`)) download(`/zip?${tzq()}`);
