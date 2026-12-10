@@ -5,28 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#D9E6EF">
 <title>SnapOrder</title>
+<script>
+// tema: 'light', 'dark' atau 'auto' (ikut telefon); dipilih di Settings, disimpan dalam peranti ini
+function applyTheme() {
+  let t = 'light';
+  try { t = localStorage.getItem('ft_theme') || t; } catch {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0D131C' : '#D9E6EF';
+}
+applyTheme(); // sebelum page dilukis, supaya tak berkelip putih
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+addEventListener('pageshow', applyTheme);
+</script>
 <style>
-  :root { --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --edge: rgba(255,255,255,.7); --ok: #148A55; --danger: #D1283A; --warn: #B26A00; }
+  :root { --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --edge: rgba(255,255,255,.7); --ok: #148A55; --danger: #D1283A; --warn: #B26A00;
+    --page: #D9E6EF; --card: rgba(255,255,255,.55); --btn: rgba(255,255,255,.75); --field: #fff; --line: rgba(11,18,32,.08); --on-ink: #fff; }
+  /* mod gelap (dipilih di Settings); kertas laporan dan kotak tandatangan kekal putih */
+  html.dark { color-scheme: dark; --ink: #EEF2F8; --ink-2: rgba(238,242,248,.64); --tint: #5AA2FF; --edge: rgba(255,255,255,.12); --ok: #4FD693; --danger: #FF7480;
+    --page: #0D131C; --card: rgba(255,255,255,.06); --btn: rgba(255,255,255,.12); --field: #18212F; --line: rgba(255,255,255,.1); --on-ink: #0B1220; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; min-height: 100%; }
-  body { font: 400 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); background: #D9E6EF; min-height: 100dvh;
+  body { font: 400 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); background: var(--page); min-height: 100dvh;
     padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom); }
   main { max-width: 640px; margin: 0 auto; padding: 10px 0 60px; }
   h1, h2, p { margin: 0; }
   h1 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; margin: 10px 4px 4px; }
   h2 { font-size: 17px; margin-bottom: 8px; }
-  button, .btn { font: inherit; color: inherit; border: 0; background: rgba(255,255,255,.75); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: 14px; font-weight: 600; }
+  button, .btn { font: inherit; color: inherit; border: 0; background: var(--btn); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: 14px; font-weight: 600; }
   button:active:not(:disabled), .btn:active { transform: scale(.96); filter: brightness(.9); }
   button:disabled { opacity: .45; cursor: default; }
   .primary { background: var(--tint); color: #fff; }
+  .dark .primary { background: #0A6CFF; }
+  .add-row { margin-top: 14px; }
+  /* sama seperti butang balik di page session */
+  .btn.back { min-height: 40px; height: 40px; padding: 0 16px 0 12px; border: 1px solid var(--edge); border-radius: 999px; color: var(--tint); font-weight: 500; box-shadow: 0 6px 18px rgba(20,40,70,.12); }
   .link { background: none; color: var(--tint); padding: 4px 6px; }
   .red { color: var(--danger); }
-  input, select, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--ink); padding: 9px 12px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; outline: none; }
+  input, select, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--ink); padding: 9px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); outline: none; }
   textarea { resize: vertical; }
   input:focus, select:focus, textarea:focus { border-color: var(--tint); }
   input[type=file] { display: none; }
   label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .card { background: rgba(255,255,255,.55); border: 1px solid var(--edge); border-radius: 22px; padding: 16px; margin-top: 14px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px; margin-top: 14px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
   .card h2 { margin: 0; }
   .sub { color: var(--ink-2); font-size: 14px; margin: 0 4px; overflow-wrap: anywhere; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -35,10 +56,10 @@
   .err { color: var(--danger); font-size: 14px; font-weight: 600; }
   .state { color: var(--ink-2); font-size: 13px; min-height: 1.4em; margin: 6px 4px 0; }
   .chips button { min-height: 38px; border-radius: 999px; font-size: 14px; }
-  .chips button.on { background: var(--ink); color: #fff; }
+  .chips button.on { background: var(--ink); color: var(--on-ink); }
   .chips button.full::after { content: "✓"; }
   .section { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); font-weight: 700; margin-top: 6px; }
-  .item { border-top: 1px solid rgba(11,18,32,.08); padding-top: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .item { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
   .item p { overflow-wrap: anywhere; }
   .pf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .pf button.P.on { background: var(--ok); color: #fff; }
@@ -48,7 +69,7 @@
   .thumb { position: relative; width: 76px; height: 76px; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; }
   .thumb button { position: absolute; top: -6px; right: -6px; min-height: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--danger); color: #fff; }
-  .status button.on { background: var(--ink); color: #fff; }
+  .status button.on { background: var(--ink); color: var(--on-ink); }
   .sig { width: 100%; height: auto; aspect-ratio: 500 / 160; background: #fff; border-radius: 12px; border: 1.5px dashed rgba(11,18,32,.25); touch-action: none; display: block; }
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   .signed { background: rgba(52,199,89,.18); border-radius: 16px; padding: 12px 14px; font-weight: 600; margin-top: 14px; }
@@ -99,6 +120,12 @@ function h(tag, props = {}, ...kids) {
 }
 const button = (text, onclick, className = '') => h('button', { type: 'button', textContent: text, onclick, className });
 const link = (text, href, className = 'btn') => h('a', { textContent: text, href, className });
+function backLink(text, href) {
+  const a = h('a', { href, className: 'btn back' });
+  a.innerHTML = '<svg width="10" height="17" viewBox="0 0 14 22" aria-hidden="true"><path d="M12 2 2 11l10 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  a.append(text);
+  return a;
+}
 const stored = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const when = (ms) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -176,6 +203,11 @@ async function showSettings() {
     box.append(card);
   };
   s.templates.forEach(addTemplate);
+  // tema berkuat kuasa terus, tak perlu tekan Save
+  const themes = h('div', { className: 'row status' });
+  const drawThemes = () => themes.replaceChildren(...[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([value, text]) =>
+    button(text, () => { try { localStorage.setItem('ft_theme', value); } catch {} applyTheme(); drawThemes(); }, (stored('ft_theme') || 'light') === value ? 'on' : '')));
+  drawThemes();
   const save = button('Save settings', async () => {
     save.disabled = true;
     try {
@@ -187,15 +219,17 @@ async function showSettings() {
   }, 'primary');
   addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   app.replaceChildren(
-    h('div', { className: 'nav' }, link('‹ Back', '/filetransfer')),
+    h('div', { className: 'nav' }, backLink('Back', '/filetransfer')),
     h('h1', { textContent: 'Settings' }),
+    h('div', { className: 'card' }, h('h2', { textContent: 'Appearance' }), themes,
+      h('p', { className: 'sub', textContent: 'Changes right away, on this device only. Auto follows your phone.' })),
     h('div', { className: 'card' },
       field('Company name (shown on reports)', company),
       field('Checker names — one per line', checkers),
       field('Departments — one per line', departments)),
     h('h1', { textContent: 'Checklists' }),
     box,
-    h('div', { className: 'row' }, button('+ Add checklist', () => { addTemplate({ id: '', name: 'New checklist', models: '', form: '', text: '# Basic Features\n\n# Appearance\n' }); touch(); })),
+    h('div', { className: 'row add-row' }, button('+ Add checklist', () => { addTemplate({ id: '', name: 'New checklist', models: '', form: '', text: '# Basic Features\n\n# Appearance\n' }); touch(); })),
     state,
     h('div', { className: 'savebar' }, save));
 }
@@ -382,7 +416,7 @@ async function showCheck() {
         h('div', { className: 'row end' }, button('Clear signature', () => { ink.clearRect(0, 0, pad.width, pad.height); check.signature = ''; changed(); }, 'link')))));
 
   app.replaceChildren(
-    h('div', { className: 'nav' }, link('‹ Back', `/filetransfer/s/${id}`), h('div', { className: 'row' }, link('Settings', '/filetransfer/settings'), link('Report', `/filetransfer/report/${id}`))),
+    h('div', { className: 'nav' }, backLink('Back', `/filetransfer/s/${id}`), h('div', { className: 'row' }, link('Settings', '/filetransfer/settings'), link('Report', `/filetransfer/report/${id}`))),
     h('h1', { textContent: record.model || 'Checklist' }),
     h('p', { className: 'sub', textContent: [record.serial, record.customer, record.so && `SO ${record.so}`, record.wo && `WO ${record.wo}`].filter(Boolean).join(' · ') }),
     h('div', { className: check.signedAt ? 'signed' : '' }, check.signedAt ? `Signed ${check.status} by ${check.signedBy}, ${when(check.signedAt)}` : ''),
@@ -403,7 +437,7 @@ async function showCheck() {
 // ================= Report (cetak / Save as PDF) =================
 async function showReport() {
   const [settings, { record, check }] = await Promise.all([api('/settings'), api(`/records/${id}`)]);
-  const back = h('div', { className: 'nav no-print' }, link('‹ Checklist', `/filetransfer/check/${id}`), button('Save as PDF / Print', () => print(), 'primary'));
+  const back = h('div', { className: 'nav no-print' }, backLink('Checklist', `/filetransfer/check/${id}`), button('Save as PDF / Print', () => print(), 'primary'));
   if (!check) return app.replaceChildren(back, h('p', { className: 'card', textContent: 'No checklist for this record yet.' }));
   document.title = `QC ${record.model || ''} ${record.serial || ''}`.trim();
   const dmy = (d) => (d ? d.split('-').reverse().join('.') : '');
@@ -459,7 +493,7 @@ async function showReport() {
 }
 
 ({ settings: showSettings, check: showCheck, report: showReport }[view] || (async () => { location.href = '/filetransfer'; }))()
-  .catch((e) => app.replaceChildren(h('p', { className: 'card err', textContent: e.status === 404 ? 'No record found. Snap a photo or fill in the check record first.' : e.message }), link('‹ Sessions', '/filetransfer')));
+  .catch((e) => app.replaceChildren(h('p', { className: 'card err', textContent: e.status === 404 ? 'No record found. Snap a photo or fill in the check record first.' : e.message }), backLink('Sessions', '/filetransfer')));
 </script>
 </body>
 </html>

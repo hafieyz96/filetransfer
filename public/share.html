@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#D9E6EF">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>SnapOrder · Shared files</title>
+<script>
+// tema: 'light', 'dark' atau 'auto' (ikut telefon); dipilih di Settings, disimpan dalam peranti ini
+function applyTheme() {
+  let t = 'auto';
+  try { t = localStorage.getItem('ft_theme') || t; } catch {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0D131C' : '#D9E6EF';
+}
+applyTheme(); // sebelum page dilukis, supaya tak berkelip putih
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+addEventListener('pageshow', applyTheme);
+</script>
+<style>
+  /* Page untuk orang yang dapat link: lihat dan muat turun sahaja. Gaya sama seperti app. */
+  :root { --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --edge: rgba(255,255,255,.7); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font: 400 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    color: var(--ink); -webkit-font-smoothing: antialiased; min-height: 100vh; min-height: 100dvh;
+    background-color: #D9E6EF;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+  /* warna latar duduk tetap ikut skrin walaupun page discroll.
+     Elemen fixed, bukan background-attachment: fixed, sebab iPhone abaikan yang tu. */
+  body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
+    background-image:
+      radial-gradient(60% 45% at 8% 6%, #9ED8E8 0%, transparent 70%),
+      radial-gradient(55% 40% at 96% 18%, #FFD9A0 0%, transparent 70%),
+      radial-gradient(60% 50% at 30% 92%, #B9C7FF 0%, transparent 70%),
+      radial-gradient(45% 40% at 90% 88%, #F7C4DA 0%, transparent 70%); }
+  main { max-width: 720px; margin: 0 auto; padding: 22px 0 40px; }
+  h1 { margin: 2px 0 6px; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+  p { margin: 0; }
+  .brand { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .sub { font-size: 14px; color: var(--ink-2); }
+  .hidden { display: none !important; }
+  .card { padding: 16px; border-radius: 26px; background: rgba(255,255,255,.4); border: 1px solid var(--edge); box-shadow: 0 18px 40px rgba(20,40,70,.14); }
+  .all { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin: 18px 0; border-radius: 18px; background: var(--tint); color: #fff; font-weight: 600; text-decoration: none; box-shadow: 0 10px 22px rgba(10,108,255,.35); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .tile { display: flex; flex-direction: column; min-width: 0; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.75); }
+  .view { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: none; font: inherit; color: var(--tint); font-weight: 700; cursor: pointer; text-decoration: none; }
+  .view img, .view video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .view video { background: #000; }
+  .name { padding: 6px 8px 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .get { margin: 6px 8px 8px; padding: 7px; border-radius: 99px; background: rgba(10,108,255,.12); color: #0757CC; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+  .gone { margin-top: 60px; padding: 34px 22px; text-align: center; }
+  .lb { touch-action: pinch-zoom; position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,10,20,.92); z-index: 5; }
+  .lb img, .lb video { max-width: 94vw; max-height: 86vh; border-radius: 14px; }
+  .lb button { position: absolute; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 20px; cursor: pointer; }
+  #lbClose { top: calc(14px + env(safe-area-inset-top)); right: 14px; }
+  #lbPrev, #lbNext { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  #lbPrev { left: calc(50% - 56px); }
+  #lbNext { right: calc(50% - 56px); }
+  /* mod gelap: ikut pilihan di Settings, atau telefon orang yang buka link */
+  html.dark { color-scheme: dark; --ink: #EEF2F8; --ink-2: rgba(238,242,248,.64); --tint: #0A6CFF; --edge: rgba(255,255,255,.12); }
+  .dark body { background-color: #0D131C; }
+  .dark body::before {
+    background-image:
+      radial-gradient(60% 45% at 8% 6%, #123646 0%, transparent 70%),
+      radial-gradient(55% 40% at 96% 18%, #33260F 0%, transparent 70%),
+      radial-gradient(60% 50% at 30% 92%, #1B2350 0%, transparent 70%),
+      radial-gradient(45% 40% at 90% 88%, #351829 0%, transparent 70%);
+  }
+  .dark .card { background: rgba(255,255,255,.07); }
+  .dark .tile { background: rgba(255,255,255,.1); }
+  .dark .view { color: #A9CDFF; }
+  .dark .get { background: rgba(90,162,255,.2); color: #A9CDFF; }
+</style>
+</head>
+<body>
+<main>
+  <p class="sub" id="loading">Loading…</p>
+
+  <section id="shared" class="hidden">
+    <p class="brand">SnapOrder · Shared with you</p>
+    <h1 id="title"></h1>
+    <p class="sub" id="summary"></p>
+    <p class="sub" id="until"></p>
+    <a class="all" id="all">Download all</a>
+    <div class="card"><div class="grid" id="grid"></div></div>
+  </section>
+
+  <section id="gone" class="card gone hidden">
+    <h1 id="goneTitle">This link has expired</h1>
+    <p class="sub" id="goneText">The files have been deleted or sharing was stopped. Ask the sender for a new link.</p>
+  </section>
+</main>
+
+<div class="lb hidden" id="lb">
+  <div id="lbBody"></div>
+  <button type="button" id="lbClose" aria-label="Close">✕</button>
+  <button type="button" id="lbPrev" aria-label="Previous">‹</button>
+  <button type="button" id="lbNext" aria-label="Next">›</button>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const base = location.pathname.replace(/\/+$/, '');
+const tz = `tz=${new Date().getTimezoneOffset()}`;
+const fileUrl = (n, query) => `${base}/files/${n}${query ? `?${query}` : ''}`;
+const fmt = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+// nama fail datang daripada pengguna: sentiasa dimasukkan sebagai teks
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+
+const isVideo = (f) => /\.(mp4|mov|m4v|webm|3gp)$/.test(f.name);
+const isImage = (f) => f.name.endsWith('.jpg') || /\.(jpe?g|png|gif|webp)$/i.test(f.original || '');
+
+let viewable = [], current = -1; // gambar dan video yang boleh dipaparkan
+function openView(f) {
+  current = viewable.indexOf(f);
+  for (const id of ['#lbPrev', '#lbNext']) $(id).classList.toggle('hidden', viewable.length < 2);
+  const el = isVideo(f) ? make('video', { src: fileUrl(f.name), controls: true, autoplay: true, playsInline: true }) : make('img', { src: fileUrl(f.name), alt: '' });
+  $('#lbBody').replaceChildren(el);
+  $('#lb').classList.remove('hidden');
+}
+const closeView = () => { current = -1; $('#lbBody').replaceChildren(); $('#lb').classList.add('hidden'); };
+$('#lbClose').onclick = closeView;
+$('#lb').onclick = (e) => { if (e.target === $('#lb')) closeView(); };
+const step = (d) => { if (current >= 0 && viewable.length > 1) openView(viewable[(current + d + viewable.length) % viewable.length]); };
+$('#lbPrev').onclick = () => slide(-1);
+$('#lbNext').onclick = () => slide(1);
+document.addEventListener('keydown', (e) => {
+  if ($('#lb').classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeView(); else if (e.key === 'ArrowLeft') slide(-1); else if (e.key === 'ArrowRight') slide(1);
+});
+// macam galeri telefon: gambar ikut jari, meluncur keluar, yang seterusnya masuk
+function swiper(box, stage, step, canStep) {
+  let from = null, dx = 0, busy = false;
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out' }).finished.catch(() => {});
+  async function slide(d, at = 0) {
+    if (busy || !canStep()) return;
+    busy = true;
+    await glide(at, -d * innerWidth);
+    stage.style.transform = '';
+    step(d);
+    await glide(d * innerWidth, 0);
+    busy = false;
+  }
+  const letGo = () => { if (dx) { stage.style.transform = ''; glide(dx, 0); } from = null; dx = 0; };
+  box.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return letGo(); // dua jari = zum
+    const t = e.touches[0], video = e.target.closest('video');
+    // bahagian bawah video = bar kawalan; tengah zum = jari untuk gerakkan gambar
+    const onBar = video && t.clientY > video.getBoundingClientRect().bottom - 60;
+    const zoomed = (window.visualViewport?.scale || 1) > 1.05;
+    from = !busy && !onBar && !zoomed ? { x: t.clientX, y: t.clientY } : null;
+    dx = 0;
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    if (!from || !canStep()) return;
+    const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+    if (!dx && Math.abs(x) < Math.abs(y) * 1.5) return;
+    dx = x;
+    stage.style.transform = `translateX(${dx}px)`;
+  }, { passive: true });
+  box.addEventListener('touchend', (e) => {
+    if (!from) return;
+    const x = e.changedTouches[0].clientX - from.x, y = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(x) <= 50 || Math.abs(x) <= Math.abs(y) * 1.5 || !canStep()) return letGo(); // sapuan pendek: balik ke tengah
+    from = null; dx = 0;
+    slide(x < 0 ? 1 : -1, x);
+  }, { passive: true });
+  box.addEventListener('touchcancel', letGo);
+  return slide;
+}
+const slide = swiper($('#lb'), $('#lbBody'), step, () => current >= 0 && viewable.length > 1);
+
+function tile(f, label) {
+  const box = make('div', { className: 'tile' });
+  const download = fileUrl(f.name, `download=1&${tz}`);
+  let view;
+  if (isVideo(f)) {
+    view = make('button', { type: 'button', className: 'view' });
+    view.append(make('video', { src: `${fileUrl(f.name)}#t=0.1`, muted: true, playsInline: true, preload: 'metadata' }));
+  } else if (isImage(f)) {
+    view = make('button', { type: 'button', className: 'view' });
+    view.append(make('img', { src: fileUrl(f.name, 'thumb=1'), alt: '', loading: 'lazy' }));
+  } else view = make('a', { className: 'view', href: download, textContent: /\.([a-z0-9]{1,5})$/i.exec(f.original || '')?.[1].toUpperCase() || 'FILE' });
+  if (view.tagName === 'BUTTON') { view.setAttribute('aria-label', `View ${label}`); view.onclick = () => openView(f); }
+  box.append(view, make('span', { className: 'name', textContent: label, title: label }), make('a', { className: 'get', href: download, textContent: `Download · ${fmt(f.size)}` }));
+  return box;
+}
+
+function show(id) {
+  for (const s of ['loading', 'shared', 'gone']) $(`#${s}`).classList.toggle('hidden', s !== id);
+}
+
+(async () => {
+  try {
+    const r = await fetch(`${base}/info`, { cache: 'no-store' });
+    if (r.status === 404) return show('gone');
+    if (!r.ok) throw new Error();
+    const s = await r.json();
+    $('#title').textContent = s.name || `Session ${fmtDate(s.created)}`;
+    $('#summary').textContent = `${s.files.length} file${s.files.length === 1 ? '' : 's'} · ${fmt(s.files.reduce((a, f) => a + f.size, 0))}`;
+    $('#until').textContent = `Download before ${fmtDate(s.expiresAt)}.`;
+    $('#all').href = `${base}/zip?${tz}`;
+    $('#all').classList.toggle('hidden', !s.files.length);
+    viewable = s.files.filter((f) => isVideo(f) || isImage(f));
+    let photo = 0, video = 0;
+    $('#grid').replaceChildren(...(s.files.length
+      ? s.files.map((f) => tile(f, f.original || (isVideo(f) ? `Video ${++video}` : `Photo ${++photo}`)))
+      : [make('p', { className: 'sub', textContent: 'No files in this session yet.' })]));
+    show('shared');
+  } catch {
+    $('#goneTitle').textContent = 'Could not open this link';
+    $('#goneText').textContent = 'Check your internet connection, then reload the page.';
+    show('gone');
+  }
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#D9E6EF">
 <title>SnapOrder</title>
+<script>
+// tema: 'light', 'dark' atau 'auto' (ikut telefon); dipilih di Settings, disimpan dalam peranti ini
+function applyTheme() {
+  let t = 'light';
+  try { t = localStorage.getItem('ft_theme') || t; } catch {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0D131C' : '#D9E6EF';
+}
+applyTheme(); // sebelum page dilukis, supaya tak berkelip putih
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+addEventListener('pageshow', applyTheme);
+</script>
 <style>
   /* Gaya skrin iPhone: tajuk besar, kad kaca di atas warna lembut, bar kaca di bawah. */
   :root {
@@ -19,14 +32,16 @@
     font: 400 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
     color: var(--ink); -webkit-font-smoothing: antialiased; min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
     background-color: #D9E6EF;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+  /* warna latar duduk tetap ikut skrin walaupun page discroll.
+     Elemen fixed, bukan background-attachment: fixed, sebab iPhone abaikan yang tu. */
+  body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;
     background-image:
       radial-gradient(60% 45% at 8% 6%, #9ED8E8 0%, transparent 70%),
       radial-gradient(55% 40% at 96% 18%, #FFD9A0 0%, transparent 70%),
       radial-gradient(60% 50% at 30% 92%, #B9C7FF 0%, transparent 70%),
-      radial-gradient(45% 40% at 90% 88%, #F7C4DA 0%, transparent 70%);
-    background-attachment: fixed;
-    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-  }
+      radial-gradient(45% 40% at 90% 88%, #F7C4DA 0%, transparent 70%); }
   /* PWA di iPhone: jalur warna pejal di belakang jam dan bateri, ganti kesan kabur iOS.
      iOS hanya ambil elemen sebenar yang fixed dengan background-color; gradient dan ::before diabaikan. */
   .statusbar { display: none; }
@@ -65,9 +80,13 @@
   /* ---------- Kepala ---------- */
   .navbar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding-top: 10px; gap: 10px; }
   .back { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px; color: var(--tint); font-weight: 500; text-decoration: none; }
-  #dlAll:not(.hidden) + #startBtn { margin-top: 12px; }
-  #recordsBtn { margin-top: 10px; }
-  #settingsBtn { display: flex; margin-top: 8px; }
+  /* page utama: + New besar di atas, muat turun dan rekod sebelah-menyebelah, tetapan di penjuru */
+  .gear { width: 44px; height: 44px; flex: 0 0 auto; color: var(--tint); }
+  .home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .home-actions #startBtn { grid-column: 1 / -1; }
+  .home-actions .btn-soft { gap: 8px; padding: 8px 10px; font-size: 15px; line-height: 1.25; text-align: left; }
+  .home-actions small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  #dlAll.hidden + #recordsBtn { grid-column: 1 / -1; }
   #checkBtn { margin-top: 10px; }
   .large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin: 6px 4px 6px; }
   .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 4px 16px; }
@@ -86,7 +105,9 @@
   .chip.done::before { box-shadow: none; background: none; border: 1.5px solid currentColor; }
 
   /* ---------- Storan ---------- */
-  .storage { padding: 16px 18px; margin-bottom: 14px; }
+  .storage { padding: 11px 16px 13px; margin-top: 10px; border-radius: 18px; }
+  .storage .storage-row { font-size: 13px; }
+  .storage .meter { margin-top: 7px; }
   .storage-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 15px; color: var(--ink-2); }
   .storage-row strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
   .meter { height: 6px; border-radius: 99px; background: rgba(255,255,255,.55); margin-top: 12px; overflow: hidden; }
@@ -99,6 +120,9 @@
   .sess + .sess { border-top: 1px solid rgba(11,18,32,.08); }
   .sess .info { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
   .sess .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .sess .cover { position: relative; width: 42px; height: 42px; flex: 0 0 auto; align-self: flex-start; margin-right: 9px; }
+  .sess .cover img { position: absolute; inset: 0; width: 100%; height: 100%; border: 2px solid #fff; border-radius: 10px; object-fit: cover; background: #fff; box-shadow: 0 2px 6px rgba(20,40,70,.22); }
+  .sess .cover img:not(:last-child) { transform: translate(9px, 3px) rotate(12deg); }
   .sess .dot { position: absolute; top: 18px; right: 22px; width: 10px; height: 10px; border-radius: 50%; background: #34C759; box-shadow: 0 0 0 3px rgba(52,199,89,.22); }
   .sess .dot.done { background: rgba(11,18,32,.3); box-shadow: none; }
   .sess .title { font-weight: 600; min-width: 0; }
@@ -115,6 +139,19 @@
   .sess .acts button { min-height: 40px; border-radius: 999px; font-size: 15px; font-weight: 600; }
   .sess .dl { flex: 1; background: rgba(255,255,255,.62); color: var(--tint); }
   .sess .trash { width: 48px; background: var(--danger-bg); color: var(--danger); }
+  .sess .share { width: 48px; background: rgba(255,255,255,.62); color: var(--tint); }
+  /* kotak kongsi link */
+  .sharebox { width: calc(100% - 32px); max-width: 420px; padding: 20px; border: 0; border-radius: 26px; background: #F4F8FB; color: var(--ink); box-shadow: 0 24px 60px rgba(10,20,40,.35); }
+  .sharebox::backdrop { background: rgba(5,10,20,.45); }
+  .sharebox h2 { font-size: 20px; }
+  .sharebox p { margin-top: 6px; font-size: 14px; color: var(--ink-2); }
+  .sharebox input { margin: 14px 0 10px; padding: 12px; border: 1px solid rgba(11,18,32,.16); border-radius: 14px; background: #fff; font-size: 14px; }
+  .sharebox .btn-soft { margin-top: 10px; }
+  .sharebox .foot { display: flex; justify-content: space-between; margin-top: 14px; }
+  .sharebox .stop { color: var(--danger); }
+  #shareSessBtn { margin-top: 18px; }
+  #sessSearch { margin-bottom: 8px; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-size: 16px; }
+  #sessSearch::placeholder { font-size: 14px; }
   .empty { text-align: center; color: var(--ink-2); padding: 28px 16px; font-size: 15px; }
 
   /* ---------- Kamera ---------- */
@@ -139,8 +176,11 @@
     background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #camCard.camopen .cam { border-radius: 0; }
   #camCard.camopen #camMsg, #camCard.camopen .hint, #camCard.camopen .progress, #camCard.camopen .retry { margin: 10px 16px 0; }
-  .camx, .controls button { color: #fff; }
-  .camx { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,.4); }
+  .controls button { color: #fff; }
+  /* gambar terakhir + jumlah gambar, tekan untuk semak */
+  .lastshot { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; width: 64px; height: 64px; padding: 0; border: 2px solid #fff; border-radius: 14px; background: rgba(0,0,0,.4); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .lastshot img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
+  .lastshot span { position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px; background: var(--tint); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.on { animation: flash .35s ease-out; }
   @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
@@ -158,8 +198,6 @@
   .stat { background: rgba(255,255,255,.5); border-radius: 16px; padding: 12px 8px; text-align: center; }
   .stat span { display: block; font-size: 13px; color: var(--ink-2); }
   #storage2 { padding: 14px 4px 2px; }
-  #dlAll { font-size: 15px; }
-  #dlAll small { display: block; font-size: 13px; font-weight: 500; color: var(--ink-2); }
   .stat strong { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .gallery-card { padding: 16px; }
   .gallery-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -274,12 +312,15 @@
   .card-center h1 { font-size: 24px; }
   .card-center p { color: var(--ink-2); font-size: 15px; }
   #loginErr { color: var(--danger); }
-  .lb { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-  .lb img { max-width: 92vw; max-height: 86vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  .lb img.low { width: 92vw; height: 86vh; border-radius: 0; box-shadow: none; } /* pratonton sementara gambar penuh dimuatkan */
+  .lb { touch-action: pinch-zoom; position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .lb img { max-width: 92vw; max-height: 80vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .lb img.low { width: 92vw; height: 80vh; border-radius: 0; box-shadow: none; } /* pratonton sementara gambar penuh dimuatkan */
   .lb video { max-width: 92vw; max-height: 80vh; border-radius: 18px; background: #000; }
   .lb .msg { max-width: 80vw; color: #fff; }
-  .lbx, .lbn { position: absolute; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: #fff; background: rgba(255,255,255,.18); }
+  #lbStage { display: flex; align-items: center; justify-content: center; }
+  .lb .lbdel { position: absolute; z-index: 1; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 9px 22px; border-radius: 99px; background: rgba(255,255,255,.18); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .lb .lbdel.armed { background: #D1283A; }
+  .lbx, .lbn { position: absolute; z-index: 1; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: #fff; background: rgba(255,255,255,.18); }
   .lbx { top: max(16px, env(safe-area-inset-top)); right: 16px; }
   .lbn { top: calc(50% - 24px); }
   .lbn.prev { left: 12px; } .lbn.next { right: 12px; }
@@ -303,6 +344,54 @@
     #camCard.camopen .cam { border-radius: 20px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  /* ---------- Mod gelap (dipilih di Settings) ---------- */
+  html.dark { color-scheme: dark;
+    --ink: #EEF2F8; --ink-2: rgba(238,242,248,.64); --tint: #5AA2FF;
+    --glass: rgba(255,255,255,.07); --glass-strong: rgba(255,255,255,.12); --edge: rgba(255,255,255,.12);
+    --ok: #4FD693; --ok-bg: rgba(52,199,89,.2); --danger: #FF7480; --danger-bg: rgba(255,59,48,.2);
+    --shadow: 0 18px 40px rgba(0,0,0,.35); }
+  .dark body { background-color: #0D131C; }
+  .dark body::before {
+    background-image:
+      radial-gradient(60% 45% at 8% 6%, #123646 0%, transparent 70%),
+      radial-gradient(55% 40% at 96% 18%, #33260F 0%, transparent 70%),
+      radial-gradient(60% 50% at 30% 92%, #1B2350 0%, transparent 70%),
+      radial-gradient(45% 40% at 90% 88%, #351829 0%, transparent 70%);
+  }
+  .dark .statusbar { background-color: #0D131C; }
+  .dark .glass { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), var(--shadow); }
+  .dark .glass-pill { box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 6px 18px rgba(0,0,0,.35); }
+  .dark .btn-primary, .dark .bulk #dlSel { background: #0A6CFF; color: #fff; }
+  .dark .btn-soft, .dark .sess .dl, .dark .sess .share, .dark .tb-ghost, .dark .stat, .dark .tile, .dark .meter, .dark .chip.done { background: rgba(255,255,255,.1); }
+  .dark input.field, .dark .qc-tools select { background: rgba(255,255,255,.09); }
+  .dark .title-input { border-bottom-color: rgba(255,255,255,.22); }
+  .dark .title-input:focus { border-bottom-color: var(--tint); }
+  .dark .sess + .sess, .dark .qc-row + .qc-row { border-top-color: rgba(255,255,255,.1); }
+  .dark .sess .cover img { border-color: #C9D2DE; }
+  .dark .sess .dot.done { background: rgba(255,255,255,.35); }
+  .dark .chevron, .dark .qc-card > summary svg, .dark .qc-row > summary svg { color: rgba(255,255,255,.35); }
+  .dark .pill { background: rgba(255,255,255,.1); }
+  .dark .pill.photo { background: rgba(90,162,255,.2); color: #A9CDFF; }
+  .dark .pill.video { background: rgba(170,110,240,.24); color: #D6BAFF; }
+  .dark .pill.file { background: rgba(255,159,10,.2); color: #FFCB80; }
+  .dark .tag.HOLD, .dark .sess .expiry.warn { color: #FFCB80; }
+  .dark .warnbox { color: #FFDCA8; }
+  .dark .sharebox { background: #1A2331; }
+  .dark .sharebox input { background: #0F1722; border-color: rgba(255,255,255,.14); }
+  .dark .grid .empty { border-color: rgba(255,255,255,.18); }
+  .dark .ftile { background: rgba(255,255,255,.08); }
+  .dark .tile .get { background: rgba(13,19,28,.82); }
+  .dark .qc-form input, .dark .qc-form textarea, .dark .qc-form select { background-color: rgba(255,255,255,.09); }
+  .dark .qc-form select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23EEF2F8' stroke-width='2'/%3E%3C/svg%3E"); }
+  .dark .qc-panel { background: rgba(255,255,255,.08); }
+  .dark .tb-primary { background: #EEF2F8; color: #0B1220; }
+  .dark .bulk { background: rgba(26,35,49,.94); }
+  .dark .bulk button:not(#dlSel):not(#delSel) { background: rgba(255,255,255,.1); }
+  .dark .toast { background: rgba(32,43,60,.96); }
+  .dark .toolbar { background: rgba(26,35,49,.92); }
+  /* jadual Excel kekal putih, jadi guna semula warna cerah di dalamnya */
+  .dark .qc-scroll, .dark .qc-batch { color-scheme: light; --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --edge: rgba(11,18,32,.2); --ok: #148A55; --danger: #D1283A; color: var(--ink); }
+  .dark .qc-batch .btn-soft { background: #E8EEF6; }
 </style>
 </head>
 <body>
@@ -323,20 +412,26 @@
   <!-- Senarai semua session -->
   <section id="list" class="hidden">
     <div class="list-head">
-      <div class="navbar"><h1 class="large-title">SnapOrder</h1></div>
+      <div class="navbar">
+        <h1 class="large-title">SnapOrder</h1>
+        <a class="btn glass-pill gear" id="settingsBtn" href="/filetransfer/settings" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+      </div>
       <p class="subtitle">Snap on your phone, download on your PC</p>
     </div>
     <div>
+      <div class="home-actions">
+        <button class="btn-primary" id="startBtn">+ New</button>
+        <button class="btn-soft hidden" id="dlAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download All Sessions</button>
+        <a class="btn btn-soft" id="recordsBtn" href="/filetransfer/records"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H6v16h12V5h-2M9 3h6v4H9zM9 12h6M9 16h6"/></svg><span>Check Records<small>View &amp; export</small></span></a>
+      </div>
       <div class="glass storage" id="storage"></div>
-      <button class="btn-soft hidden" id="dlAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download All Sessions</button>
-      <button class="btn-primary" id="startBtn">+ New</button>
-      <a class="btn btn-soft" id="recordsBtn" href="/filetransfer/records">Check Records</a>
-      <a class="btn text-btn" id="settingsBtn" href="/filetransfer/settings">Settings</a>
     </div>
     <div>
       <div class="section-head">Sessions</div>
+      <input class="field hidden" id="sessSearch" type="search" placeholder="Search S/O, customer, model" aria-label="Search sessions" autocomplete="off">
       <p class="warnbox hidden" id="expiryWarn" role="alert"></p>
       <div class="glass group" id="sessions"></div>
+      <p class="empty hidden" id="noMatch">No session matches your search.</p>
       <div class="hidden" id="downloadedBox">
         <div class="section-head">Downloaded · deleted 48 hours after download</div>
         <div class="glass group" id="downloaded"></div>
@@ -383,13 +478,13 @@
             <div class="cam">
               <video id="video" playsinline muted autoplay></video>
               <div class="flash" id="flash"></div>
-              <button class="small camx" id="closeCam" title="Close camera">✕</button>
               <div class="rectime hidden" id="recTime"></div>
+              <button type="button" class="lastshot hidden" id="lastShot" aria-label="View the last photo"><img id="shotImg" alt=""><span id="shotCount"></span></button>
               <div class="controls">
                 <button class="small" id="flipBtn" title="Switch camera" aria-label="Switch camera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.5L20 9m0-5v5h-5M20 13a8 8 0 0 1-14 4.5L4 15m0 5v-5h5"/></svg></button>
                 <button class="snap" id="snapBtn" aria-label="Take photo"></button>
                 <button class="snap rec hidden" id="recBtn" aria-label="Start or stop recording"></button>
-                <span class="small" style="visibility:hidden"></span>
+                <button class="small" id="closeCam" title="Done" aria-label="Done, close camera"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 5 5L19 7"/></svg></button>
               </div>
             </div>
           </div>
@@ -429,6 +524,8 @@
       </div>
     </div>
 
+    <button class="btn-soft" id="shareSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg> Share session</button>
+
     <button class="destructive" id="delSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg> Delete session</button>
 
     <nav class="toolbar glass-pill" aria-label="Actions">
@@ -462,6 +559,19 @@
     <div class="glass group" id="qcList"></div>
   </section>
 
+  <dialog class="sharebox" id="shareBox" aria-labelledby="shareTitle">
+    <h2 id="shareTitle">Share session</h2>
+    <p>Anyone with this link can view and download this session only. No access code needed.</p>
+    <p id="shareUntil"></p>
+    <input id="shareUrl" readonly aria-label="Share link">
+    <button class="btn-primary" id="shareCopy">Copy link</button>
+    <button class="btn-soft" id="shareSend">Send…</button>
+    <div class="foot">
+      <button class="text-btn stop" id="shareStop">Stop sharing</button>
+      <button class="text-btn" id="shareClose">Close</button>
+    </div>
+  </dialog>
+
   <!-- Tamat -->
   <section id="ended" class="hidden">
     <div class="glass card-center">
@@ -476,9 +586,12 @@
 <div id="lb" class="lb hidden">
   <button class="lbx" id="lbClose" aria-label="Close">✕</button>
   <button class="lbn prev" id="lbPrev" aria-label="Previous"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-  <img id="lbImg" alt="">
-  <video id="lbVid" class="hidden" controls playsinline></video>
-  <p id="lbErr" class="msg hidden">This browser can't play this video, but you can still download it.</p>
+  <div id="lbStage">
+    <img id="lbImg" alt="">
+    <video id="lbVid" class="hidden" controls playsinline></video>
+    <p id="lbErr" class="msg hidden">This browser can't play this video, but you can still download it.</p>
+  </div>
+  <button class="lbdel" id="lbDel" type="button">Delete</button>
   <button class="lbn next" id="lbNext" aria-label="Next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
 </div>
 <script>
@@ -505,6 +618,7 @@ const countText = (total, videos = 0, files = 0) =>
   [total - videos - files && plural(total - videos - files, 'photo'), videos && plural(videos, 'video'), files && plural(files, 'file')].filter(Boolean).join(' · ') || '0 photos';
 const ICON_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
 const ICON_NEXT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
 const ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 // pill kecil berikon; teks dimasukkan sebagai teks biasa
 function pill(kind, d, text) {
@@ -590,7 +704,7 @@ async function loadList() {
   const totalVideos = waiting.reduce((a, s) => a + (s.videos || 0), 0);
   const totalFiles = waiting.reduce((a, s) => a + (s.files || 0), 0);
   $('#dlAll').classList.toggle('hidden', !totalPhotos);
-  $('#dlAll').innerHTML = `${ICON_DOWN}<span>Download All Sessions<small>${countText(totalPhotos, totalVideos, totalFiles)}</small></span>`; // nombor sahaja, selamat
+  $('#dlAll').innerHTML = `${ICON_DOWN}<span>Download All<small>${countText(totalPhotos, totalVideos, totalFiles)}</small></span>`; // nombor sahaja, selamat
   const ending = j.sessions.filter((s) => endingSoon(s, s.count));
   const unsaved = ending.filter((s) => !s.downloadedAt).length;
   $('#expiryWarn').classList.toggle('hidden', !ending.length);
@@ -598,6 +712,7 @@ async function loadList() {
   const row = (s) => {
     const d = document.createElement('div');
     d.className = 'sess';
+    d.dataset.search = `${s.name} ${fmtDate(s.created)}`.toLowerCase();
     // bina dengan textContent kerana nama datang daripada pengguna
     const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
     const a = Object.assign(el('a', 'info'), { href: `/filetransfer/s/${s.id}` });
@@ -617,22 +732,85 @@ async function loadList() {
     const soon = endingSoon(s, s.count);
     if (soon) body.append(el('span', 'expiry warn', `\u26A0 ${s.downloadedAt ? 'Downloaded' : 'Not downloaded'} \u00B7 deletes in ${timeLeft(s)}`));
     else if (s.downloadedAt) body.append(el('span', 'expiry', `\u2713 Downloaded \u00B7 deletes in ${timeLeft(s)}`));
+    // gambar pertama session (yang kedua senget di belakang), supaya senang cam tanpa buka
+    if (s.covers.length) {
+      const stack = el('span', 'cover');
+      // yang belakang dimasukkan dulu supaya gambar pertama duduk di atas
+      stack.append(...[...s.covers].reverse().map((n) => Object.assign(el('img', ''), { src: `${API}/sessions/${s.id}/photos/${n}?thumb=1`, alt: '', loading: 'lazy' })));
+      a.append(stack);
+    }
     a.append(body, Object.assign(el('span', 'chevron'), { innerHTML: ICON_NEXT }), dot);
     const dl = Object.assign(el('button', 'dl'), { innerHTML: `${ICON_DOWN}Download All`, disabled: !s.count });
     dl.onclick = () => download(`/sessions/${s.id}/zip?${tzq()}`);
     const trash = Object.assign(el('button', 'trash'), { innerHTML: ICON_TRASH, title: 'Delete session' });
     trash.setAttribute('aria-label', 'Delete session');
     trash.onclick = async () => { if (await delSession(s.id, s.count)) loadList(); };
+    const share = Object.assign(el('button', 'share'), { innerHTML: ICON_SHARE, title: 'Share session', disabled: !s.count });
+    share.setAttribute('aria-label', 'Share session');
+    share.onclick = () => openShareBox(s.id, s.name || fmtDate(s.created));
     const acts = el('div', 'acts');
-    acts.append(dl, trash);
+    acts.append(dl, share, trash);
     d.append(a, acts);
     return d;
   };
   const empty = j.sessions.length ? 'Nothing waiting to be downloaded.' : 'No sessions yet. Tap + New to start.';
   $('#sessions').replaceChildren(...(waiting.length ? waiting.map(row) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: empty })]));
-  $('#downloadedBox').classList.toggle('hidden', !saved.length);
   $('#downloaded').replaceChildren(...saved.map(row));
+  $('#sessSearch').classList.toggle('hidden', !j.sessions.length);
+  searchSessions();
 }
+// cari ikut tajuk (S/O, customer, model) atau tarikh; semua perkataan mesti ada
+function searchSessions() {
+  const words = $('#sessSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+  let found = 0;
+  for (const box of [$('#sessions'), $('#downloaded')]) {
+    let here = 0;
+    for (const d of box.querySelectorAll('.sess')) {
+      const hit = words.every((w) => d.dataset.search.includes(w));
+      d.classList.toggle('hidden', !hit);
+      if (hit) here++;
+    }
+    found += here;
+    const group = box.id === 'downloaded' ? $('#downloadedBox') : box;
+    // tengah mencari: sorok kumpulan yang tiada padanan
+    group.classList.toggle('hidden', words.length ? !here : box.id === 'downloaded' && !box.children.length);
+  }
+  $('#noMatch').classList.toggle('hidden', !words.length || !!found);
+}
+$('#sessSearch').oninput = searchSessions;
+// ---------- Kongsi session ----------
+let shareId = null, shareName = '';
+async function openShareBox(id, name) {
+  try {
+    const r = await api(`/sessions/${id}/share`, { method: 'POST' });
+    if (!r.ok) throw new Error('Could not create the link');
+    const j = await r.json();
+    shareId = id;
+    shareName = name;
+    $('#shareUrl').value = `${location.origin}/filetransfer/share/${j.link}`;
+    $('#shareUntil').textContent = `Stops working when the session is deleted (now: ${fmtDate(j.expiresAt)}).`;
+    $('#shareCopy').textContent = 'Copy link';
+    $('#shareSend').classList.toggle('hidden', !navigator.share); // menu kongsi telefon (WhatsApp, e-mel…)
+    $('#shareBox').showModal();
+  } catch (e) { if (e.message !== 'auth') toast(e.message); }
+}
+$('#shareCopy').onclick = async () => {
+  const box = $('#shareUrl');
+  try { await navigator.clipboard.writeText(box.value); }
+  catch { box.select(); document.execCommand('copy'); }
+  $('#shareCopy').textContent = 'Copied ✓';
+};
+$('#shareSend').onclick = () => navigator.share({ title: shareName, url: $('#shareUrl').value }).catch(() => {});
+$('#shareStop').onclick = async () => {
+  if (!confirm('Stop sharing? The link will stop working.')) return;
+  const r = await api(`/sessions/${shareId}/share`, { method: 'DELETE' });
+  if (!r.ok) return alert('Could not stop sharing');
+  $('#shareBox').close();
+  toast('Link turned off');
+};
+$('#shareClose').onclick = () => $('#shareBox').close();
+$('#shareSessBtn').onclick = () => openShareBox(sid, $('#nameInput').value.trim() || $('#nameInput').placeholder);
+
 async function delSession(sessionId, count) {
   if (!confirm(`Delete this session${count ? ` and ${plural(count, 'file')}` : ''}? This can't be undone.\n\nIts check record is kept.`)) return false;
   const r = await api(`/sessions/${sessionId}`, { method: 'DELETE' });
@@ -707,6 +885,7 @@ async function loadSession(first) {
     }) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: 'No photos or files yet.' })]));
   }
   updateSel();
+  drawShot();
   showRecord(s.record);
   show('session');
 }
@@ -1171,6 +1350,7 @@ function stopLbVideo() {
 }
 function openLb(n) {
   lbName = n;
+  disarmDelete();
   const video = isVideo(n);
   stopLbVideo();
   $('#lbErr').classList.add('hidden');
@@ -1186,23 +1366,90 @@ function openLb(n) {
   }
   $('#lb').classList.remove('hidden');
 }
-function closeLb() { lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
+function closeLb() { disarmDelete(); lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
 $('#lbVid').onerror = () => {
   if (!$('#lbVid').getAttribute('src')) return;
   $('#lbVid').classList.add('hidden'); $('#lbErr').classList.remove('hidden');
 };
+const lbList = () => photoNames.filter((n) => isVideo(n) || isImage(n)); // yang boleh dipaparkan
 function stepLb(d) {
-  const list = photoNames.filter((n) => isVideo(n) || isImage(n));
+  const list = lbList();
   const i = list.indexOf(lbName);
   if (i >= 0) openLb(list[(i + d + list.length) % list.length]);
 }
 $('#lbClose').onclick = closeLb;
-$('#lbPrev').onclick = () => stepLb(-1);
-$('#lbNext').onclick = () => stepLb(1);
+// padam dari paparan: tekan dua kali, tanpa popup
+let delArmed = 0;
+function disarmDelete() {
+  clearTimeout(delArmed); delArmed = 0;
+  $('#lbDel').textContent = 'Delete';
+  $('#lbDel').classList.remove('armed');
+}
+$('#lbDel').onclick = async () => {
+  if (!delArmed) {
+    $('#lbDel').textContent = 'Tap again to delete';
+    $('#lbDel').classList.add('armed');
+    delArmed = setTimeout(disarmDelete, 3000);
+    return;
+  }
+  const name = lbName;
+  closeLb();
+  const r = await api(`/sessions/${sid}/photos/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names: [name] }) }).catch(() => null);
+  if (!r?.ok) return toast('Delete failed');
+  selected.delete(name);
+  photoNames = photoNames.filter((n) => n !== name);
+  drawShot();
+  toast('Deleted');
+  await loadSession(true).catch(() => {});
+};
+$('#lbPrev').onclick = () => slideLb(-1);
+$('#lbNext').onclick = () => slideLb(1);
+// macam galeri telefon: gambar ikut jari, meluncur keluar, yang seterusnya masuk
+function swiper(box, stage, step, canStep) {
+  let from = null, dx = 0, busy = false;
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out' }).finished.catch(() => {});
+  async function slide(d, at = 0) {
+    if (busy || !canStep()) return;
+    busy = true;
+    await glide(at, -d * innerWidth);
+    stage.style.transform = '';
+    step(d);
+    await glide(d * innerWidth, 0);
+    busy = false;
+  }
+  const letGo = () => { if (dx) { stage.style.transform = ''; glide(dx, 0); } from = null; dx = 0; };
+  box.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return letGo(); // dua jari = zum
+    const t = e.touches[0], video = e.target.closest('video');
+    // bahagian bawah video = bar kawalan; tengah zum = jari untuk gerakkan gambar
+    const onBar = video && t.clientY > video.getBoundingClientRect().bottom - 60;
+    const zoomed = (window.visualViewport?.scale || 1) > 1.05;
+    from = !busy && !onBar && !zoomed ? { x: t.clientX, y: t.clientY } : null;
+    dx = 0;
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    if (!from || !canStep()) return;
+    const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+    if (!dx && Math.abs(x) < Math.abs(y) * 1.5) return;
+    dx = x;
+    stage.style.transform = `translateX(${dx}px)`;
+  }, { passive: true });
+  box.addEventListener('touchend', (e) => {
+    if (!from) return;
+    const x = e.changedTouches[0].clientX - from.x, y = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(x) <= 50 || Math.abs(x) <= Math.abs(y) * 1.5 || !canStep()) return letGo(); // sapuan pendek: balik ke tengah
+    from = null; dx = 0;
+    slide(x < 0 ? 1 : -1, x);
+  }, { passive: true });
+  box.addEventListener('touchcancel', letGo);
+  return slide;
+}
+const slideLb = swiper($('#lb'), $('#lbStage'), stepLb, () => lbList().length > 1);
 $('#lb').onclick = (e) => { if (e.target === $('#lb')) closeLb(); };
 document.addEventListener('keydown', (e) => {
   if (!lbName) return;
-  if (e.key === 'Escape') closeLb(); else if (e.target === $('#lbVid')) return; else if (e.key === 'ArrowLeft') stepLb(-1); else if (e.key === 'ArrowRight') stepLb(1);
+  if (e.key === 'Escape') closeLb(); else if (e.target === $('#lbVid')) return; else if (e.key === 'ArrowLeft') slideLb(-1); else if (e.key === 'ArrowRight') slideLb(1);
 });
 
 // ---------- Pilihan / bulk ----------
@@ -1283,6 +1530,7 @@ async function openStream(mode) {
     $('#openVid').classList.add('hidden');
     $('#openFile').classList.add('hidden');
     $('#camWrap').classList.remove('hidden');
+    drawShot();
     $('#camCard').classList.add('camopen');
     document.body.classList.add('camopen');
     $('#camCard').scrollIntoView({ block: 'start' });
@@ -1506,9 +1754,27 @@ function makeThumb(shot) {
   c.getContext('2d').drawImage(shot, 0, 0, c.width, c.height);
   return toJpeg(c, 0.7);
 }
+let unsent = 0, newestShot = ''; // gambar yang belum sampai ke server, dan gambar kecil yang paling baru
+const shots = () => photoNames.filter((n) => n.endsWith('.jpg'));
+function drawShot() {
+  const saved = shots(), count = saved.length + unsent;
+  $('#lastShot').classList.toggle('hidden', !count || camMode !== 'photo');
+  $('#shotCount').textContent = count;
+  const src = unsent && newestShot ? newestShot : saved.length ? thumbUrl(saved.at(-1)) : '';
+  if (src && $('#shotImg').getAttribute('src') !== src) $('#shotImg').src = src;
+}
+$('#lastShot').onclick = () => {
+  if (unsent) return toast('Still uploading, try again in a moment');
+  const last = shots().at(-1);
+  if (last) openLb(last);
+};
 const showPending = () => { $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`; };
 function queuePhoto(file, thumb) {
   pendingPhotos++;
+  unsent++;
+  file.thumb = thumb; // disimpan untuk cubaan semula
+  if (thumb) newestShot = URL.createObjectURL(thumb);
+  drawShot();
   showPending();
   photoChain = photoChain.then(() => sendPhoto(file, thumb));
 }
@@ -1517,18 +1783,24 @@ async function sendPhoto(file, thumb) {
   try {
     const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: file });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'Save failed');
+    if (!r.ok) throw Object.assign(new Error(j.error || 'Save failed'), { refused: refusal(r.status) });
     ok = true;
+    if (thumb) localThumbs.set(j.name, URL.createObjectURL(thumb));
+    unsent--;
+    if (!photoNames.includes(j.name)) photoNames.push(j.name);
+    drawShot();
     if (thumb) {
-      localThumbs.set(j.name, URL.createObjectURL(thumb));
       // gagal pun tak apa: galeri akan guna gambar asal
       await api(`/sessions/${sid}/photos/${j.name}/thumb`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb }).catch(() => {});
     }
     await loadSession().catch(() => {});
   } catch (e) {
+    if (!ok) unsent--;
+    drawShot();
     if (!ok && e.message !== 'auth') {
+      file.refused = !!e.refused;
       failed.push(file); renderFailed();
-      camMsg(`A photo failed to upload (${e.message}). Keep this page open and tap Retry upload.`);
+      camMsg(file.refused ? `A photo failed to upload (${e.message}). Keep this page open and tap Retry upload.` : OFFLINE_MSG);
     }
   }
   pendingPhotos--;
@@ -1569,13 +1841,16 @@ const videoExt = (f) => {
   return { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp' }[f.type] || ext;
 };
 const fatal = (msg) => Object.assign(new Error(msg || 'Upload failed'), { fatal: true });
+// server tolak (cth. session penuh): cuba semula tak akan membantu. Selain itu anggap masalah talian.
+const refusal = (status) => status < 500 || status === 507;
+const OFFLINE_MSG = 'No connection. It will upload by itself when the internet is back. Keep this page open.';
 
 async function uploadVideo(file, onProgress) {
   const base = `/sessions/${sid}/videos`;
   const query = file.attach ? { size: file.size, ext: 'att', filename: file.name } : { size: file.size, ext: videoExt(file), taken: file.lastModified };
   const start = await api(`${base}?${new URLSearchParams(query)}`, { method: 'POST' });
   const info = await readJson(start);
-  if (!start.ok) throw fatal(info.error);
+  if (!start.ok) throw refusal(start.status) ? fatal(info.error) : new Error(info.error || 'Upload failed');
   const url = `${base}/${info.name}`;
   let offset = 0, fails = 0;
   try {
@@ -1623,10 +1898,11 @@ async function sendVideo(file) {
     $('#vidText').textContent = failed.length ? `${plural(failed.length, 'upload')} failed ✗` : file.attach ? `Uploaded ✓ ${file.name}` : 'Video uploaded ✓';
     await loadSession().catch(() => {});
   } catch (e) {
+    file.refused = !!e.fatal;
     failed.push(file);
     $('#vidBar').style.width = '0';
     $('#vidText').textContent = `Upload failed ✗ ${file.attach ? file.name : 'Your video is still here'}, keep this page open.`;
-    camMsg(e.fatal ? e.message : 'Connection lost.');
+    camMsg(e.fatal ? e.message : OFFLINE_MSG);
     renderFailed();
   }
 }
@@ -1639,11 +1915,16 @@ async function sendFileThumb(name, file) {
   } catch {}
 }
 const renderFailed = () => $('#vidFailed').classList.toggle('hidden', !failed.length);
-$('#vidRetry').onclick = () => {
-  const list = failed;
-  failed = []; renderFailed(); camMsg('');
-  list.forEach((f) => (!f.attach && f.type === 'image/jpeg' ? queuePhoto(f) : queueVideo(f)));
-};
+function retryFailed(all) { // all = pengguna tekan butang; kalau tidak, yang ditolak server dibiarkan
+  const list = failed.filter((f) => all || !f.refused);
+  if (!list.length) return;
+  failed = failed.filter((f) => !list.includes(f)); renderFailed(); camMsg('');
+  list.forEach((f) => (!f.attach && f.type === 'image/jpeg' ? queuePhoto(f, f.thumb) : queueVideo(f)));
+}
+$('#vidRetry').onclick = () => retryFailed(true);
+addEventListener('online', () => retryFailed(false));
+// talian lemah tak semestinya hantar isyarat "online", jadi cuba juga setiap 15 saat
+setInterval(() => { if (navigator.onLine && !pendingPhotos && !uploading) retryFailed(false); }, 15000);
 $('#vidSave').onclick = () => failed.forEach((f, i) => {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.attach ? f.name : `recording-${f.lastModified}-${i + 1}.${videoExt(f)}` });
   document.body.append(a); a.click(); a.remove();
@@ -1654,7 +1935,6 @@ addEventListener('beforeunload', (e) => {
 
 const markDone = async () => {
   if (recorder || uploading) return alert('Stop any recording and wait for uploads to finish first.');
-  if (!confirm('Mark this session as Done? You can still add photos later.')) return;
   const btn = $('#doneBtn');
   btn.disabled = true; btn.textContent = 'Saving…';
   await photoChain;
