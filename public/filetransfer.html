@@ -108,6 +108,7 @@
   .pill.photo { background: rgba(10,108,255,.12); color: #0757CC; }
   .sess .size { margin-left: 2px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .sess .date { display: block; margin-top: 6px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .pill.file { background: rgba(255,149,0,.18); color: #8a5200; }
   .pill.video { background: rgba(137,68,214,.14); color: #6B2FB3; }
   .chevron { display: flex; color: rgba(11,18,32,.3); }
   .sess .acts { display: flex; gap: 8px; margin-top: 10px; }
@@ -121,6 +122,10 @@
   .col { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .shoot { padding: 16px; text-align: center; }
   .shoot .btn-soft { margin-top: 10px; }
+  /* kamera besar di atas; video dan upload fail sebelah-menyebelah di bawah */
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions #openCam { grid-column: 1 / -1; min-height: 64px; }
+  .actions .btn-soft { flex-direction: column; gap: 6px; min-height: 76px; margin-top: 0; padding: 12px 8px; font-size: 15px; }
   .hint { color: var(--ink-2); font-size: 14px; margin-top: 10px; }
   .msg { padding: 12px 14px; border-radius: 14px; background: rgba(255,159,10,.2); border: 1px solid rgba(255,159,10,.45); font-size: 14px; line-height: 1.45; margin-bottom: 12px; text-align: left; }
   .progress { font-size: 14px; color: var(--ink-2); margin-top: 8px; }
@@ -165,6 +170,9 @@
   .tile { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.5); }
   .tile.sel { outline: 3px solid var(--tint); outline-offset: -3px; }
   .tile > img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+  .ftile { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 5px 38px; background: rgba(255,255,255,.75); text-align: center; cursor: pointer; }
+  .ftile b { font-size: 13px; color: var(--tint); }
+  .ftile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-shrink: 0; width: 100%; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
   .vthumb { width: 100%; height: 100%; background: #000; cursor: pointer; }
   .vthumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
   .vthumb span { position: absolute; left: 5px; bottom: 7px; font-size: 11px; padding: 2px 6px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; white-space: nowrap; pointer-events: none; }
@@ -356,6 +364,7 @@
       <div class="col">
         <div class="glass shoot" id="camCard">
           <div id="camMsg" class="msg hidden"></div>
+          <div class="actions">
           <button class="btn-primary" id="openCam">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>
             Open Camera
@@ -364,6 +373,12 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3z"/><path d="m15 11 6-3.5v9L15 13"/></svg>
             Record Video
           </button>
+          <button class="btn-soft" id="openFile">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6L15.5 6.1"/></svg>
+            Upload Files
+          </button>
+          </div>
+          <input type="file" id="fileInput" class="hidden" multiple aria-label="Choose files to upload">
           <div id="camWrap" class="hidden">
             <div class="cam">
               <video id="video" playsinline muted autoplay></video>
@@ -405,7 +420,7 @@
 
       <div class="glass gallery-card">
         <div class="gallery-head">
-          <h2>Photos &amp; Videos</h2>
+          <h2>Photos &amp; Files</h2>
           <button class="text-btn hidden" id="selAll">Select all</button>
         </div>
         <div class="pills" id="countPills"></div>
@@ -480,10 +495,14 @@ const thumbUrl = (n) => localThumbs.get(n) || `${photoUrl(n)}?thumb=1`;
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
 const fmtDate = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
   .replace(/\b(am|pm)\b/, (m) => m.toUpperCase());
-const isVideo = (n) => !n.endsWith('.jpg');
+const isVideo = (n) => /\.(mp4|mov|m4v|webm|3gp)$/.test(n);
+const isFile = (n) => n.endsWith('.att'); // lampiran yang diupload
+const originals = new Map(); // nama asal setiap lampiran
+const IMAGE_NAME = /\.(jpe?g|png|gif|webp)$/i;
+const isImage = (n) => n.endsWith('.jpg') || IMAGE_NAME.test(originals.get(n) || '');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const countText = (total, videos = 0) =>
-  [total - videos && plural(total - videos, 'photo'), videos && plural(videos, 'video')].filter(Boolean).join(' · ') || '0 photos';
+const countText = (total, videos = 0, files = 0) =>
+  [total - videos - files && plural(total - videos - files, 'photo'), videos && plural(videos, 'video'), files && plural(files, 'file')].filter(Boolean).join(' · ') || '0 photos';
 const ICON_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
 const ICON_NEXT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 const ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
@@ -498,6 +517,15 @@ function pill(kind, d, text) {
 const PILL = {
   photo: 'M4 5h16v14H4zM4 16l4.5-4.5L13 16l3-3 4 4M15 9h.01',
   video: 'M3 7h12v10H3zM15 11l6-3.5v9L15 13',
+  file: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6',
+};
+const countPills = (total, videos = 0, files = 0) => {
+  const photos = total - videos - files;
+  return [
+    ...(photos || !(videos || files) ? [pill('photo', PILL.photo, plural(photos, 'photo'))] : []),
+    ...(videos ? [pill('video', PILL.video, plural(videos, 'video'))] : []),
+    ...(files ? [pill('file', PILL.file, plural(files, 'file'))] : []),
+  ];
 };
 function show(name) { for (const s of ['login', 'list', 'session', 'records', 'ended'])$('#' + s).classList.toggle('hidden', s !== name); }
 
@@ -560,8 +588,9 @@ async function loadList() {
   const waiting = j.sessions.filter((s) => !s.downloadedAt), saved = j.sessions.filter((s) => s.downloadedAt);
   const totalPhotos = waiting.reduce((a, s) => a + s.count, 0);
   const totalVideos = waiting.reduce((a, s) => a + (s.videos || 0), 0);
+  const totalFiles = waiting.reduce((a, s) => a + (s.files || 0), 0);
   $('#dlAll').classList.toggle('hidden', !totalPhotos);
-  $('#dlAll').innerHTML = `${ICON_DOWN}<span>Download All Sessions<small>${countText(totalPhotos, totalVideos)}</small></span>`; // nombor sahaja, selamat
+  $('#dlAll').innerHTML = `${ICON_DOWN}<span>Download All Sessions<small>${countText(totalPhotos, totalVideos, totalFiles)}</small></span>`; // nombor sahaja, selamat
   const ending = j.sessions.filter((s) => endingSoon(s, s.count));
   const unsaved = ending.filter((s) => !s.downloadedAt).length;
   $('#expiryWarn').classList.toggle('hidden', !ending.length);
@@ -581,9 +610,7 @@ async function loadList() {
     dot.setAttribute('role', 'img');
     dot.setAttribute('aria-label', dot.title);
     const pills = el('span', 'pills');
-    const videos = s.videos || 0, photos = s.count - videos;
-    if (photos || !videos) pills.append(pill('photo', PILL.photo, plural(photos, 'photo')));
-    if (videos) pills.append(pill('video', PILL.video, plural(videos, 'video')));
+    pills.append(...countPills(s.count, s.videos, s.files));
     pills.append(el('span', 'size', fmt(s.size)));
     body.append(head, pills);
     if (s.name) body.append(el('span', 'date', fmtDate(s.created))); // tanpa nama, tajuk dah tunjuk tarikh
@@ -644,10 +671,8 @@ async function loadSession(first) {
   $('#zipBtn').href = `${API}/sessions/${sid}/zip?${tzq()}`;
   $('#zipBtn').classList.toggle('off', !s.photos.length);
   const names = s.photos.map((p) => p.name);
-  const vids = names.filter(isVideo).length, pics = names.length - vids;
-  $('#countPills').replaceChildren(
-    ...(pics || !vids ? [pill('photo', PILL.photo, plural(pics, 'photo'))] : []),
-    ...(vids ? [pill('video', PILL.video, plural(vids, 'video'))] : []));
+  for (const p of s.photos) if (p.original) originals.set(p.name, p.original);
+  $('#countPills').replaceChildren(...countPills(names.length, names.filter(isVideo).length, names.filter(isFile).length));
   photoNames = names;
   if (lbName && !names.includes(lbName)) closeLb();
   for (const n of [...selected]) if (!names.includes(n)) selected.delete(n);
@@ -666,14 +691,20 @@ async function loadSession(first) {
         // #t=0.1 supaya telefon tunjuk bingkai pertama, bukan kotak hitam
         const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'metadata', src: photoUrl(p.name) + '#t=0.1' });
         media.append(v, Object.assign(document.createElement('span'), { textContent: `▶ ${fmt(p.size)}` }));
-      } else media = Object.assign(new Image(), { src: thumbUrl(p.name), alt: '', loading: 'lazy', decoding: 'async' });
+      } else if (isImage(p.name)) media = Object.assign(new Image(), { src: thumbUrl(p.name), alt: p.original || '', loading: 'lazy', decoding: 'async' });
+      else { // lampiran bukan gambar: tunjuk jenis dan nama fail
+        media = Object.assign(document.createElement('div'), { className: 'ftile' });
+        const ext = /\.([a-z0-9]{1,5})$/i.exec(p.original)?.[1].toUpperCase() || 'FILE';
+        media.append(Object.assign(document.createElement('b'), { textContent: ext }), Object.assign(document.createElement('span'), { textContent: p.original }));
+      }
+      if (p.original) t.title = `${p.original} (${fmt(p.size)})`;
       const a = Object.assign(document.createElement('a'), { className: 'btn get', href: photoUrl(p.name, true), innerHTML: ICON_DOWN, title: 'Download' });
       a.setAttribute('aria-label', 'Download');
       const toggle = (on) => { on ? selected.add(p.name) : selected.delete(p.name); chk.checked = on; updateSel(); };
       chk.onchange = () => toggle(chk.checked);
-      media.onclick = () => openLb(p.name);
+      media.onclick = () => (isVideo(p.name) || isImage(p.name) ? openLb(p.name) : a.click()); // fail lain: terus muat turun
       t.append(chk, media, a); return t;
-    }) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: 'No photos or videos yet.' })]));
+    }) : [Object.assign(document.createElement('p'), { className: 'empty', textContent: 'No photos or files yet.' })]));
   }
   updateSel();
   showRecord(s.record);
@@ -1161,8 +1192,9 @@ $('#lbVid').onerror = () => {
   $('#lbVid').classList.add('hidden'); $('#lbErr').classList.remove('hidden');
 };
 function stepLb(d) {
-  const i = photoNames.indexOf(lbName);
-  if (i >= 0 && photoNames.length) openLb(photoNames[(i + d + photoNames.length) % photoNames.length]);
+  const list = photoNames.filter((n) => isVideo(n) || isImage(n));
+  const i = list.indexOf(lbName);
+  if (i >= 0) openLb(list[(i + d + list.length) % list.length]);
 }
 $('#lbClose').onclick = closeLb;
 $('#lbPrev').onclick = () => stepLb(-1);
@@ -1249,6 +1281,7 @@ async function openStream(mode) {
     setAr();
     $('#openCam').classList.add('hidden');
     $('#openVid').classList.add('hidden');
+    $('#openFile').classList.add('hidden');
     $('#camWrap').classList.remove('hidden');
     $('#camCard').classList.add('camopen');
     document.body.classList.add('camopen');
@@ -1277,9 +1310,20 @@ function stopCam() {
   if (camMode === 'video') $('#upState').textContent = 'Photos upload as soon as you snap.';
   $('#openCam').classList.remove('hidden');
   $('#openVid').classList.remove('hidden');
+  $('#openFile').classList.remove('hidden');
 }
 $('#openCam').onclick = () => startCam('photo');
 $('#openVid').onclick = () => startCam('video');
+// pilih banyak fail sekali gus (PC atau fon); diupload satu-satu
+$('#openFile').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = (e) => {
+  const picked = [...e.target.files];
+  e.target.value = ''; // supaya fail sama boleh dipilih lagi
+  const files = picked.filter((f) => f.size);
+  if (files.length < picked.length) toast('Empty files were skipped');
+  camMsg('');
+  files.forEach((f) => { f.attach = true; queueVideo(f); });
+};
 $('#closeCam').onclick = stopCam;
 $('#flipBtn').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); };
 
@@ -1505,7 +1549,7 @@ $('#snapBtn').onclick = async () => {
     if (sh > vh) { sh = vh; sw = vh * tr; }
     c.width = Math.round(sw); c.height = Math.round(sh);
     c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, c.width, c.height);
-    const firstPhoto = sig !== null && !pendingPhotos && photoNames.every(isVideo);
+    const firstPhoto = sig !== null && !pendingPhotos && !photoNames.some((n) => n.endsWith('.jpg'));
     const [blob, thumb] = await Promise.all([toJpeg(c, 0.92), makeThumb(c)]);
     queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb);
     if (firstPhoto) labelJob = titleFromLabel(c); // tak ditunggu, boleh terus snap
@@ -1513,7 +1557,7 @@ $('#snapBtn').onclick = async () => {
   busy = false;
 };
 
-// ---------- Upload video (dipotong 5MB, sambung semula kalau terputus) ----------
+// ---------- Upload video dan lampiran (dipotong 5MB, sambung semula kalau terputus) ----------
 const CHUNK = 5 * 1024 * 1024;
 let uploading = 0, leaving = false;
 let failed = []; // rakaman yang gagal diupload; hanya ada dalam page ini, jangan buang
@@ -1528,7 +1572,8 @@ const fatal = (msg) => Object.assign(new Error(msg || 'Upload failed'), { fatal:
 
 async function uploadVideo(file, onProgress) {
   const base = `/sessions/${sid}/videos`;
-  const start = await api(`${base}?${new URLSearchParams({ size: file.size, ext: videoExt(file), taken: file.lastModified })}`, { method: 'POST' });
+  const query = file.attach ? { size: file.size, ext: 'att', filename: file.name } : { size: file.size, ext: videoExt(file), taken: file.lastModified };
+  const start = await api(`${base}?${new URLSearchParams(query)}`, { method: 'POST' });
   const info = await readJson(start);
   if (!start.ok) throw fatal(info.error);
   const url = `${base}/${info.name}`;
@@ -1542,7 +1587,7 @@ async function uploadVideo(file, onProgress) {
           ? await api(`${url}/finish?size=${file.size}`, { method: 'POST' })
           : await api(`${url}?offset=${offset}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file.slice(offset, offset + CHUNK) });
         const j = await readJson(r);
-        if (r.ok && done) return;
+        if (r.ok && done) return j.name;
         if (r.ok) { offset = j.offset; fails = 0; continue; }
         if (r.status === 409) offset = j.offset; // server beritahu sambung dari mana
         else if (r.status < 500 || r.status === 507) throw fatal(j.error);
@@ -1559,7 +1604,7 @@ async function uploadVideo(file, onProgress) {
 }
 
 let uploadChain = Promise.resolve();
-function queueVideo(file) { // satu-satu; boleh terus rakam video lain sementara menunggu
+function queueVideo(file) { // video dan lampiran, satu-satu; boleh terus tambah sementara menunggu
   uploading++;
   uploadChain = uploadChain.then(() => sendVideo(file)).finally(() => uploading--);
 }
@@ -1567,30 +1612,40 @@ async function sendVideo(file) {
   $('#vidState').classList.remove('hidden');
   const progress = (p) => {
     const pct = Math.round(p * 100);
-    $('#vidText').textContent = `Uploading video: ${pct}% (${fmt(file.size)}). Keep this page open.`;
+    const more = uploading > 1 ? ` ${uploading - 1} more waiting.` : '';
+    $('#vidText').textContent = `Uploading ${file.attach ? file.name : 'video'}: ${pct}% (${fmt(file.size)}).${more} Keep this page open.`;
     $('#vidBar').style.width = pct + '%';
   };
   try {
-    await uploadVideo(file, progress);
+    const name = await uploadVideo(file, progress);
+    if (file.attach && IMAGE_NAME.test(file.name)) await sendFileThumb(name, file);
     $('#vidBar').style.width = '100%';
-    $('#vidText').textContent = 'Video uploaded ✓';
+    $('#vidText').textContent = failed.length ? `${plural(failed.length, 'upload')} failed ✗` : file.attach ? `Uploaded ✓ ${file.name}` : 'Video uploaded ✓';
     await loadSession().catch(() => {});
   } catch (e) {
     failed.push(file);
     $('#vidBar').style.width = '0';
-    $('#vidText').textContent = 'Upload failed ✗ Your video is still here, keep this page open.';
+    $('#vidText').textContent = `Upload failed ✗ ${file.attach ? file.name : 'Your video is still here'}, keep this page open.`;
     camMsg(e.fatal ? e.message : 'Connection lost.');
     renderFailed();
   }
+}
+// gambar kecil untuk lampiran gambar; gagal pun tak apa (galeri guna fail asal)
+async function sendFileThumb(name, file) {
+  try {
+    const thumb = await makeThumb(await createImageBitmap(file));
+    localThumbs.set(name, URL.createObjectURL(thumb));
+    await api(`/sessions/${sid}/photos/${name}/thumb`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: thumb });
+  } catch {}
 }
 const renderFailed = () => $('#vidFailed').classList.toggle('hidden', !failed.length);
 $('#vidRetry').onclick = () => {
   const list = failed;
   failed = []; renderFailed(); camMsg('');
-  list.forEach((f) => (f.type === 'image/jpeg' ? queuePhoto(f) : queueVideo(f)));
+  list.forEach((f) => (!f.attach && f.type === 'image/jpeg' ? queuePhoto(f) : queueVideo(f)));
 };
 $('#vidSave').onclick = () => failed.forEach((f, i) => {
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: `recording-${f.lastModified}-${i + 1}.${videoExt(f)}` });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f), download: f.attach ? f.name : `recording-${f.lastModified}-${i + 1}.${videoExt(f)}` });
   document.body.append(a); a.click(); a.remove();
 });
 addEventListener('beforeunload', (e) => {
@@ -1598,7 +1653,7 @@ addEventListener('beforeunload', (e) => {
 });
 
 const markDone = async () => {
-  if (recorder || uploading) return alert('Stop recording and wait for the video to finish uploading first.');
+  if (recorder || uploading) return alert('Stop any recording and wait for uploads to finish first.');
   if (!confirm('Mark this session as Done? You can still add photos later.')) return;
   const btn = $('#doneBtn');
   btn.disabled = true; btn.textContent = 'Saving…';
