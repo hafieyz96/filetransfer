@@ -86,7 +86,7 @@ addEventListener('pageshow', applyTheme);
   .home-actions #startBtn { grid-column: 1 / -1; }
   .home-actions .btn-soft { gap: 8px; padding: 8px 10px; font-size: 15px; line-height: 1.25; text-align: left; }
   .home-actions small { display: block; font-size: 12px; font-weight: 500; color: var(--ink-2); }
-  #dlAll.hidden + #recordsBtn { grid-column: 1 / -1; }
+  #dlAll:not(.hidden) ~ #dashBtn { grid-column: 1 / -1; }
   #checkBtn { margin-top: 10px; }
   .large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin: 6px 4px 6px; }
   .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 4px 16px; }
@@ -423,6 +423,7 @@ addEventListener('pageshow', applyTheme);
         <button class="btn-primary" id="startBtn">+ New</button>
         <button class="btn-soft hidden" id="dlAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download All Sessions</button>
         <a class="btn btn-soft" id="recordsBtn" href="/filetransfer/records"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5H6v16h12V5h-2M9 3h6v4H9zM9 12h6M9 16h6"/></svg><span>Check Records<small>View &amp; export</small></span></a>
+        <a class="btn btn-soft" id="dashBtn" href="/filetransfer/dashboard"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Dashboard<small>QC summary</small></span></a>
       </div>
       <div class="glass storage" id="storage"></div>
     </div>
@@ -430,6 +431,7 @@ addEventListener('pageshow', applyTheme);
       <div class="section-head">Sessions</div>
       <input class="field hidden" id="sessSearch" type="search" placeholder="Search S/O, customer, model" aria-label="Search sessions" autocomplete="off">
       <p class="warnbox hidden" id="expiryWarn" role="alert"></p>
+      <div class="warnbox hidden" id="waitingBox" role="status"></div>
       <div class="glass group" id="sessions"></div>
       <p class="empty hidden" id="noMatch">No session matches your search.</p>
       <div class="hidden" id="downloadedBox">
@@ -815,6 +817,7 @@ async function delSession(sessionId, count) {
   if (!confirm(`Delete this session${count ? ` and ${plural(count, 'file')}` : ''}? This can't be undone.\n\nIts check record is kept.`)) return false;
   const r = await api(`/sessions/${sessionId}`, { method: 'DELETE' });
   if (!r.ok) { alert('Delete failed'); return false; }
+  for (const i of await outbox.all().catch(() => [])) if (i.sid === sessionId) outbox.remove(i.key).catch(() => {});
   return true;
 }
 $('#startBtn').onclick = async () => {
@@ -824,13 +827,19 @@ $('#startBtn').onclick = async () => {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
     location.href = `/filetransfer/s/${j.id}`;
-  } catch (e) { if (e.message !== 'auth') alert(e.message || 'Could not start a session'); $('#startBtn').disabled = false; }
+  } catch (e) {
+    if (isOffline(e)) { location.href = `/filetransfer/s/${newOfflineSession()}`; return; }
+    if (e.message !== 'auth') alert(e.message || 'Could not start a session');
+    $('#startBtn').disabled = false;
+  }
 };
 
 // ---------- Session ----------
 async function loadSession(first) {
+  await ensureSession();
   const r = await api(`/sessions/${sid}`);
   if (r.status === 404) { clearInterval(poll); stopCam(); return show('ended'); }
+  if (!r.ok) throw new TypeError('Server unavailable');
   const s = await r.json();
   $('#startedAt').textContent = `Started ${fmtDate(s.created)}`;
   $('#chip').textContent = s.downloadedAt ? 'Downloaded' : s.done ? 'Done' : 'In progress';
@@ -1719,6 +1728,29 @@ async function readLabel(shot) {
     return done(partial || plain);
   } finally { await reader.dispose(); }
 }
+// ---------- Barcode serial number pada label (zxing, dalam telefon; fail dalam public/barcode) ----------
+const SERIAL_CODE = /^\d{2}[A-Z]{2,4}\d{5,6}$/; // cth. 25SCA011891; barcode lain diabaikan
+let zxing = null;
+function loadZxing() {
+  return (zxing ||= new Promise((resolve, reject) => {
+    const s = Object.assign(document.createElement('script'), { src: '/filetransfer/barcode/zxing.js' });
+    s.onload = () => {
+      // fail wasm dari server sendiri, bukan CDN
+      window.ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, prefix) => (p.endsWith('.wasm') ? '/filetransfer/barcode/zxing_reader.wasm' : prefix + p) } });
+      resolve(window.ZXingWASM);
+    };
+    s.onerror = () => { zxing = null; s.remove(); reject(new Error('barcode reader not loaded')); };
+    document.head.append(s);
+  }));
+}
+// pulangkan serial daripada barcode dalam gambar, atau '' kalau tiada / tak jelas
+async function readSerial(shot) {
+  const { readBarcodes } = await loadZxing();
+  const image = shot.getContext('2d').getImageData(0, 0, shot.width, shot.height);
+  const found = await readBarcodes(image, { formats: ['Code128', 'Code39', 'QRCode'], tryHarder: true });
+  return found.map((b) => b.text.trim().toUpperCase()).find((t) => SERIAL_CODE.test(t)) || '';
+}
+
 let labelBusy = false;
 function labelNote(text, bad) {
   if (nameDirty) return;
@@ -1730,10 +1762,15 @@ async function titleFromLabel(shot) {
   labelBusy = true;
   labelNote('Reading label…');
   let timer;
+  // barcode lebih tepat daripada OCR: simpan dulu, jadi serial dari OCR tak menimpanya
+  const barcode = readSerial(shot)
+    .then(async (serial) => { if (serial) { await patchRecord(sid, { fill: { serial } }); toast(`Barcode: ${serial}`); await loadSession(); } })
+    .catch((e) => console.warn('barcode', e));
   try {
     const { title, fields } = await Promise.race([readLabel(shot), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('took too long')), OCR_TIMEOUT_MS); })]);
     // tajuk akan dipakai: customer dalam rekod ikut tajuk, bukan baris penuh dari label
     if (title && noName()) delete fields.customer;
+    await barcode;
     // isi rekod: hanya ruang yang masih kosong, yang ditaip sendiri tak ditimpa
     if (Object.keys(fields).length) await patchRecord(sid, { fill: fields }).then(() => loadSession()).catch(() => {});
     if (!noName()) return labelNote(''); // pengguna dah letak nama sendiri
@@ -1742,7 +1779,7 @@ async function titleFromLabel(shot) {
     nameDirty = true;
     await saveName();
   } catch (e) { labelNote(`Text not detected (${e?.message || e})`, true); }
-  finally { clearTimeout(timer); labelBusy = false; }
+  finally { clearTimeout(timer); await barcode; labelBusy = false; }
 }
 
 // Gambar diupload di belakang, satu-satu ikut turutan, supaya boleh terus snap
@@ -1770,9 +1807,10 @@ $('#lastShot').onclick = () => {
 };
 const showPending = () => { $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`; };
 function queuePhoto(file, thumb) {
+  file.thumb = thumb;
+  keepFile(file); // simpan dalam telefon dulu, baru upload
   pendingPhotos++;
   unsent++;
-  file.thumb = thumb; // disimpan untuk cubaan semula
   if (thumb) newestShot = URL.createObjectURL(thumb);
   drawShot();
   showPending();
@@ -1781,10 +1819,12 @@ function queuePhoto(file, thumb) {
 async function sendPhoto(file, thumb) {
   let ok = false;
   try {
-    const r = await api(`/sessions/${sid}/photos?${tzq()}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: file });
+    await ensureSession();
+    const r = await api(`/sessions/${sid}/photos?${tzq()}&taken=${file.lastModified}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: file });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'Save failed'), { refused: refusal(r.status) });
     ok = true;
+    dropFile(file);
     if (thumb) localThumbs.set(j.name, URL.createObjectURL(thumb));
     unsent--;
     if (!photoNames.includes(j.name)) photoNames.push(j.name);
@@ -1800,12 +1840,12 @@ async function sendPhoto(file, thumb) {
     if (!ok && e.message !== 'auth') {
       file.refused = !!e.refused;
       failed.push(file); renderFailed();
-      camMsg(file.refused ? `A photo failed to upload (${e.message}). Keep this page open and tap Retry upload.` : OFFLINE_MSG);
+      camMsg(file.refused ? `A photo failed to upload (${e.message}). Tap Retry upload.` : OFFLINE_MSG);
     }
   }
   pendingPhotos--;
   if (pendingPhotos) showPending();
-  else $('#upState').textContent = failed.length ? 'Upload failed ✗' : 'Uploaded ✓';
+  else $('#upState').textContent = !failed.length ? 'Uploaded ✓' : failed.some((f) => f.refused) ? 'Upload failed ✗' : 'Waiting to upload…';
 }
 
 $('#snapBtn').onclick = async () => {
@@ -1843,9 +1883,87 @@ const videoExt = (f) => {
 const fatal = (msg) => Object.assign(new Error(msg || 'Upload failed'), { fatal: true });
 // server tolak (cth. session penuh): cuba semula tak akan membantu. Selain itu anggap masalah talian.
 const refusal = (status) => status < 500 || status === 507;
-const OFFLINE_MSG = 'No connection. It will upload by itself when the internet is back. Keep this page open.';
+const OFFLINE_MSG = 'No connection. Saved on this phone; it uploads by itself when the internet is back.';
+
+// ---------- Tanpa line: fail yang belum diupload disimpan dalam telefon (IndexedDB) ----------
+const outbox = (() => {
+  let db;
+  const open = () => (db ||= new Promise((resolve, reject) => {
+    const q = indexedDB.open('ft_outbox', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('files', { keyPath: 'key' });
+    q.onsuccess = () => resolve(q.result);
+    q.onerror = () => reject(q.error);
+  }));
+  const run = async (mode, fn) => {
+    const tx = (await open()).transaction('files', mode);
+    const q = fn(tx.objectStore('files'));
+    return new Promise((resolve, reject) => { tx.oncomplete = () => resolve(q.result); tx.onerror = tx.onabort = () => reject(tx.error); });
+  };
+  return { put: (v) => run('readwrite', (s) => s.put(v)), remove: (k) => run('readwrite', (s) => s.delete(k)), all: () => run('readonly', (s) => s.getAll()) };
+})();
+const unkept = new Set(); // fail yang hanya ada dalam page ini (belum atau gagal disimpan)
+function keepFile(file) {
+  if (file.key) return;
+  file.key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  unkept.add(file);
+  file.saved = outbox.put({ key: file.key, sid, blob: file, thumb: file.thumb, name: file.name, type: file.type, lastModified: file.lastModified, attach: !!file.attach, added: Date.now() })
+    .then(() => { unkept.delete(file); }, (e) => console.warn('not saved on phone', e));
+}
+function dropFile(file) {
+  unkept.delete(file);
+  file.saved?.then(() => outbox.remove(file.key)).catch(() => {});
+}
+// bila page dibuka semula: sambung upload yang tertinggal
+async function restoreOutbox() {
+  const items = (await outbox.all().catch(() => [])).filter((i) => i.sid === sid).sort((a, b) => a.added - b.added);
+  for (const i of items) {
+    const f = new File([i.blob], i.name, { type: i.type, lastModified: i.lastModified });
+    failed.push(Object.assign(f, { key: i.key, saved: Promise.resolve(), attach: i.attach, thumb: i.thumb }));
+  }
+  retryFailed(false);
+}
+// di senarai session: tunjuk session yang masih ada fail menunggu
+async function showWaiting() {
+  const counts = new Map();
+  for (const i of await outbox.all().catch(() => [])) counts.set(i.sid, (counts.get(i.sid) || 0) + 1);
+  $('#waitingBox').classList.toggle('hidden', !counts.size);
+  $('#waitingBox').replaceChildren(...[...counts].map(([id, n]) => {
+    const p = document.createElement('p');
+    p.append(Object.assign(document.createElement('a'), { href: `/filetransfer/s/${id}`, textContent: `${plural(n, 'file')} not uploaded yet. Tap to upload.` }));
+    return p;
+  }));
+}
+
+// session yang dibuat tanpa line: id disimpan sampai server dah terima
+const isOffline = (e) => e instanceof TypeError; // fetch gagal sebab tiada talian
+const newSessions = () => { try { return JSON.parse(stored('ft_new') || '{}'); } catch { return {}; } };
+function newOfflineSession() {
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  keep('ft_new', JSON.stringify({ ...newSessions(), [id]: Date.now() }));
+  return id;
+}
+let ensuring = null;
+function ensureSession() {
+  const created = newSessions()[sid];
+  if (!created) return Promise.resolve();
+  return (ensuring ||= (async () => {
+    const r = await api('/sessions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: sid, created }) });
+    if (!r.ok) throw new TypeError('Could not create the session yet');
+    const { [sid]: _, ...rest } = newSessions();
+    keep('ft_new', JSON.stringify(rest));
+  })().finally(() => { ensuring = null; }));
+}
+// page session tanpa data dari server: kamera tetap boleh digunakan
+function offlineSession() {
+  show('session');
+  $('#chip').textContent = 'Offline';
+  $('#nameInput').placeholder = `Session ${fmtDate(newSessions()[sid] || Date.now())}`;
+  toast('No connection. You can keep snapping.');
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/filetransfer/sw.js', { scope: '/filetransfer' }).catch(() => {});
 
 async function uploadVideo(file, onProgress) {
+  await ensureSession();
   const base = `/sessions/${sid}/videos`;
   const query = file.attach ? { size: file.size, ext: 'att', filename: file.name } : { size: file.size, ext: videoExt(file), taken: file.lastModified };
   const start = await api(`${base}?${new URLSearchParams(query)}`, { method: 'POST' });
@@ -1880,6 +1998,7 @@ async function uploadVideo(file, onProgress) {
 
 let uploadChain = Promise.resolve();
 function queueVideo(file) { // video dan lampiran, satu-satu; boleh terus tambah sementara menunggu
+  keepFile(file);
   uploading++;
   uploadChain = uploadChain.then(() => sendVideo(file)).finally(() => uploading--);
 }
@@ -1893,6 +2012,7 @@ async function sendVideo(file) {
   };
   try {
     const name = await uploadVideo(file, progress);
+    dropFile(file);
     if (file.attach && IMAGE_NAME.test(file.name)) await sendFileThumb(name, file);
     $('#vidBar').style.width = '100%';
     $('#vidText').textContent = failed.length ? `${plural(failed.length, 'upload')} failed ✗` : file.attach ? `Uploaded ✓ ${file.name}` : 'Video uploaded ✓';
@@ -1901,7 +2021,7 @@ async function sendVideo(file) {
     file.refused = !!e.fatal;
     failed.push(file);
     $('#vidBar').style.width = '0';
-    $('#vidText').textContent = `Upload failed ✗ ${file.attach ? file.name : 'Your video is still here'}, keep this page open.`;
+    $('#vidText').textContent = `Not uploaded yet: ${file.attach ? file.name : 'your video is saved on this phone'}.`;
     camMsg(e.fatal ? e.message : OFFLINE_MSG);
     renderFailed();
   }
@@ -1930,7 +2050,7 @@ $('#vidSave').onclick = () => failed.forEach((f, i) => {
   document.body.append(a); a.click(); a.remove();
 });
 addEventListener('beforeunload', (e) => {
-  if (!leaving && (recorder || uploading || pendingPhotos || failed.length)) { e.preventDefault(); e.returnValue = ''; }
+  if (!leaving && (recorder || unkept.size)) { e.preventDefault(); e.returnValue = ''; }
 });
 
 const markDone = async () => {
@@ -1940,9 +2060,10 @@ const markDone = async () => {
   await photoChain;
   await labelJob; // biar title dari label sempat disimpan
   await qc?.save();
-  if (failed.length && !confirm('Some uploads failed. If you continue, they will be lost.')) { btn.disabled = false; btn.textContent = 'Done'; return; }
+  const warning = unkept.size ? 'Some uploads failed. If you continue, they will be lost.' : 'Some files are not uploaded yet. They stay on this phone and upload when you open this session again.';
+  if (failed.length && !confirm(warning)) { btn.disabled = false; btn.textContent = 'Done'; return; }
   stopCam();
-  await api(`/sessions/${sid}/done?${tzq()}`, { method: 'POST' });
+  await api(`/sessions/${sid}/done?${tzq()}`, { method: 'POST' }).catch((e) => { if (!isOffline(e)) throw e; });
   leaving = true;
   location.href = '/filetransfer';
 };
@@ -1960,7 +2081,7 @@ $('.back').onclick = async (e) => {
   toast(pendingPhotos ? 'Finishing upload…' : 'Reading label… tap again to skip');
   await photoChain;
   await labelJob;
-  if (!failed.length) location.href = '/filetransfer';
+  if (!unkept.size) location.href = '/filetransfer';
 };
 
 // ---------- Mula ----------
@@ -1970,8 +2091,20 @@ const onRecords = /\/filetransfer\/records\/?$/.test(location.pathname);
   show(sid ? 'session' : onRecords ? 'records' : 'list');
   try {
     if (onRecords) await loadRecords().catch((e) => { if (e.message === 'auth') throw e; $('#qcCount').textContent = e.message; });
-    else if (!sid) { await loadList(); poll = setInterval(() => { if (!document.hidden) loadList().catch(() => {}); }, 5000); }
-    else { await loadSettings(); await loadSession(true);poll = setInterval(() => { if (!document.hidden) loadSession().catch(() => {}); }, 3000); }
+    else if (!sid) {
+      showWaiting();
+      await loadList().catch((e) => { if (!isOffline(e)) throw e; $('#sessions').innerHTML = '<p class="empty">No connection. You can still tap + New and snap.</p>'; });
+      poll = setInterval(() => { if (!document.hidden) { showWaiting(); loadList().catch(() => {}); } }, 5000);
+    } else {
+      await loadSettings();
+      await restoreOutbox();
+      await loadSession(true).catch((e) => { if (!isOffline(e)) throw e; offlineSession(); });
+      poll = setInterval(() => {
+        if (document.hidden) return;
+        if (nameDirty && navigator.onLine) saveName(); // nama yang ditaip masa tiada line
+        loadSession().catch(() => {});
+      }, 3000);
+    }
   } catch (e) { if (e.message !== 'auth') show('login'); }
 })();
 </script>

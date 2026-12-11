@@ -1,2 +1,4 @@
 # fail binaan: jangan tukar hujung baris
 public/ocr/** -text
+public/barcode/*.js -text
+public/barcode/*.wasm -text
