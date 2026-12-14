@@ -125,13 +125,16 @@ addEventListener('pageshow', applyTheme);
   .sess .cover img:not(:last-child) { transform: translate(9px, 3px) rotate(12deg); }
   .sess .dot { position: absolute; top: 18px; right: 22px; width: 10px; height: 10px; border-radius: 50%; background: #34C759; box-shadow: 0 0 0 3px rgba(52,199,89,.22); }
   .sess .dot.done { background: rgba(11,18,32,.3); box-shadow: none; }
+  .sess .dot.got { top: 15px; right: 19px; width: 16px; height: 16px; border-radius: 0; background: none; box-shadow: none; color: rgba(11,18,32,.38); }
+  .sess .dot.got svg { display: block; }
   .sess .title { font-weight: 600; min-width: 0; }
   .sess .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
   .pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; background: rgba(255,255,255,.65); color: var(--ink-2); }
   .pill.photo { background: rgba(10,108,255,.12); color: #0757CC; }
   .sess .size { margin-left: 2px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .sess .date { display: block; margin-top: 6px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .sess .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 6px; }
+  .sess .date { display: block; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .pill.file { background: rgba(255,149,0,.18); color: #8a5200; }
   .pill.video { background: rgba(137,68,214,.14); color: #6B2FB3; }
   .chevron { display: flex; color: rgba(11,18,32,.3); }
@@ -255,9 +258,9 @@ addEventListener('pageshow', applyTheme);
   .tag.HOLD { background: rgba(255,159,10,.22); color: #8a5200; }
   /* amaran sebelum dipadam sendiri */
   .warnbox { margin: 0 0 12px; padding: 12px 16px; border-radius: 16px; background: rgba(255,159,10,.22); color: #6b4000; font-size: 14px; font-weight: 600; }
-  .sess .expiry { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .sess .expiry { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); }
   .sess .expiry.warn { color: #8a5200; }
-  #downloadedBox .section-head { margin-top: 22px; }
+  #list #downloadedBox .section-head { margin: 20px 6px 10px; } /* sama atas bawah, juga pada skrin lebar */
   /* PC: jadual macam sheet Excel, setiap sel boleh diubah */
   .qc-form input[type=checkbox] { width: 28px; height: 28px; min-height: 28px; padding: 0; -webkit-appearance: auto; appearance: auto; }
   .qc-scroll { overflow-x: auto; background: #fff; border-radius: 12px; }
@@ -316,7 +319,8 @@ addEventListener('pageshow', applyTheme);
   #loginErr { color: var(--danger); }
   .lb { touch-action: pinch-zoom; position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
   .lb img { max-width: 92vw; max-height: 80vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-  .lb img.low { width: 92vw; height: 80vh; border-radius: 0; box-shadow: none; } /* pratonton sementara gambar penuh dimuatkan */
+  /* pratonton sementara gambar penuh dimuatkan: saiz ikut nisbah gambar supaya bucu bulat sama macam gambar penuh */
+  .lb img.low { width: min(92vw, calc(80vh * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); }
   .lb video { max-width: 92vw; max-height: 80vh; border-radius: 18px; background: #000; }
   .lb .msg { max-width: 80vw; color: #fff; }
   #lbStage { display: flex; align-items: center; justify-content: center; }
@@ -335,6 +339,8 @@ addEventListener('pageshow', applyTheme);
     #list .section-head { margin-top: 0; }
     /* ruang setinggi label Sessions, supaya kad kiri sebaris dengan kad kanan */
     #list > .list-head + div::before { content: "Sessions"; visibility: hidden; display: block; margin: 0 6px 10px; font-size: 13px; font-weight: 600; }
+    /* butang kiri kekal di atas bila senarai session di kanan panjang */
+    #list > .list-head + div { position: sticky; top: 14px; }
     .title-input { font-size: 32px; }
     .cols { grid-template-columns: 380px minmax(0, 1fr); gap: 20px; }
     .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -371,6 +377,7 @@ addEventListener('pageshow', applyTheme);
   .dark .sess + .sess, .dark .qc-row + .qc-row { border-top-color: rgba(255,255,255,.1); }
   .dark .sess .cover img { border-color: #C9D2DE; }
   .dark .sess .dot.done { background: rgba(255,255,255,.35); }
+  .dark .sess .dot.got { background: none; color: rgba(255,255,255,.4); }
   .dark .chevron, .dark .qc-card > summary svg, .dark .qc-row > summary svg { color: rgba(255,255,255,.35); }
   .dark .pill { background: rgba(255,255,255,.1); }
   .dark .pill.photo { background: rgba(90,162,255,.2); color: #A9CDFF; }
@@ -695,6 +702,7 @@ const timeLeft = (s) => {
   const h = hoursLeft(s);
   return h < 1 ? 'less than 1 hour' : h < 48 ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.floor(h / 24)} days`;
 };
+const timeShort = (s) => { const h = hoursLeft(s); return h < 1 ? '<1h' : h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`; }; // ringkas, supaya muat sebaris dengan tarikh
 const endingSoon = (s, count) => count > 0 && s.expiresAt - Date.now() <= WARN_MS;
 
 async function loadList() {
@@ -733,10 +741,13 @@ async function loadList() {
     pills.append(...countPills(s.count, s.videos, s.files));
     pills.append(el('span', 'size', fmt(s.size)));
     body.append(head, pills);
-    if (s.name) body.append(el('span', 'date', fmtDate(s.created))); // tanpa nama, tajuk dah tunjuk tarikh
+    // tarikh dan amaran padam sebaris (turun baris kalau tak muat)
+    const meta = el('span', 'meta');
+    if (s.name) meta.append(el('span', 'date', fmtDate(s.created))); // tanpa nama, tajuk dah tunjuk tarikh
     const soon = endingSoon(s, s.count);
-    if (soon) body.append(el('span', 'expiry warn', `\u26A0 ${s.downloadedAt ? 'Downloaded' : 'Not downloaded'} \u00B7 deletes in ${timeLeft(s)}`));
-    else if (s.downloadedAt) body.append(el('span', 'expiry', `\u2713 Downloaded \u00B7 deletes in ${timeLeft(s)}`));
+    if (soon) meta.append(el('span', 'expiry warn', `\u26A0 ${s.downloadedAt ? 'Downloaded' : 'Not downloaded'} \u00B7 deletes in ${timeLeft(s)}`));
+    else if (s.downloadedAt) meta.append(el('span', 'expiry', `\u2713 ${timeShort(s)} left`));
+    if (meta.childNodes.length) body.append(meta);
     // gambar pertama session (yang kedua senget di belakang), supaya senang cam tanpa buka
     if (s.covers.length) {
       const stack = el('span', 'cover');
@@ -744,7 +755,13 @@ async function loadList() {
       stack.append(...[...s.covers].reverse().map((n) => Object.assign(el('img', ''), { src: `${API}/sessions/${s.id}/photos/${n}?thumb=1`, alt: '', loading: 'lazy' })));
       a.append(stack);
     }
-    a.append(body, Object.assign(el('span', 'chevron'), { innerHTML: ICON_NEXT }), dot);
+    a.append(body, Object.assign(el('span', 'chevron'), { innerHTML: ICON_NEXT }));
+    if (s.downloadedAt) { // dah dimuat turun: ikon tanda semak ganti bulatan status
+      const got = el('span', 'dot got');
+      got.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>';
+      got.title = 'Downloaded'; got.setAttribute('role', 'img'); got.setAttribute('aria-label', 'Downloaded');
+      a.append(got);
+    } else a.append(dot);
     const dl = Object.assign(el('button', 'dl'), { innerHTML: `${ICON_DOWN}Download All`, disabled: !s.count });
     dl.onclick = () => download(`/sessions/${s.id}/zip?${tzq()}`);
     const trash = Object.assign(el('button', 'trash'), { innerHTML: ICON_TRASH, title: 'Delete session' });
@@ -1370,8 +1387,12 @@ function openLb(n) {
   $('#lbVid').classList.toggle('hidden', !video);
   if (video) { $('#lbImg').removeAttribute('src'); $('#lbVid').src = photoUrl(n); $('#lbVid').play().catch(() => {}); }
   else {
-    $('#lbImg').classList.add('low');
-    $('#lbImg').src = thumbUrl(n);
+    const low = $('#lbImg');
+    low.classList.add('low');
+    low.style.removeProperty('--ar');
+    low.style.visibility = 'hidden'; // tunggu nisbah gambar diketahui, supaya tiada kotak kosong
+    low.onload = () => { if (lbName === n && low.naturalHeight) { low.style.setProperty('--ar', low.naturalWidth / low.naturalHeight); low.style.visibility = ''; } };
+    low.src = thumbUrl(n);
     const full = Object.assign(new Image(), { id: 'lbImg', alt: '' });
     full.onload = () => { if (lbName === n) $('#lbImg').replaceWith(full); };
     full.src = photoUrl(n);
