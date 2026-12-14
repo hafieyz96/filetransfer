@@ -41,6 +41,7 @@ addEventListener('pageshow', applyTheme);
   /* sama seperti butang balik di page session */
   .btn.back { min-height: 40px; height: 40px; padding: 0 16px 0 12px; border: 1px solid var(--edge); border-radius: 999px; color: var(--tint); font-weight: 500; box-shadow: 0 6px 18px rgba(20,40,70,.12); }
   .link { background: none; color: var(--tint); padding: 4px 6px; }
+  button.icon { display: inline-flex; align-items: center; gap: 6px; }
   .red { color: var(--danger); }
   input, select, textarea { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--ink); padding: 9px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); outline: none; }
   textarea { resize: vertical; }
@@ -137,6 +138,9 @@ function h(tag, props = {}, ...kids) {
   el.append(...kids.filter((k) => k !== null && k !== undefined && k !== false));
   return el;
 }
+// ikon tong sampah untuk semua butang Delete
+const TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+const withIcon = (btn, icon) => { const t = btn.textContent; btn.innerHTML = icon; btn.append(' ', t); btn.classList.add('icon'); return btn; };
 const button = (text, onclick, className = '') => h('button', { type: 'button', textContent: text, onclick, className });
 const link = (text, href, className = 'btn') => h('a', { textContent: text, href, className });
 function backLink(text, href) {
@@ -253,10 +257,10 @@ async function showSettings() {
       field('Items — one per line, start a line with # for a heading', text),
       h('div', { className: 'row end' },
         button('Copy', () => { addTemplate({ ...entry.get(), id: '', name: `${name.value} copy`, models: '' }); touch(); }, 'link'),
-        button('Delete', () => {
+        withIcon(button('Delete', () => {
           if (!confirm(`Delete checklist "${name.value}"? Saved checklists are not changed.`)) return;
           templates.splice(templates.indexOf(entry), 1); card.remove(); touch();
-        }, 'link red')));
+        }, 'link red'), TRASH)));
     templates.push(entry);
     box.append(card);
   };

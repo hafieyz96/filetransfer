@@ -218,6 +218,10 @@ addEventListener('pageshow', applyTheme);
   .ftile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-shrink: 0; width: 100%; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
   .vthumb { width: 100%; height: 100%; background: #000; cursor: pointer; }
   .vthumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  /* skeleton: kotak berkilau sementara gambar dimuatkan; saiznya sama macam gambar sebenar supaya tak melompat */
+  @keyframes skel { to { background-position: -200% 0; } }
+  .skel, .sess .cover img.skel, .lastshot img.skel { background: linear-gradient(100deg, rgba(120,140,170,.2) 30%, rgba(255,255,255,.55) 50%, rgba(120,140,170,.2) 70%) 0 0 / 200% 100%; animation: skel 1.3s linear infinite; }
+  .dark .skel, .dark .sess .cover img.skel, .dark .lastshot img.skel { background: linear-gradient(100deg, rgba(255,255,255,.07) 30%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.07) 70%) 0 0 / 200% 100%; }
   .vthumb span { position: absolute; left: 5px; bottom: 7px; font-size: 11px; padding: 2px 6px; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; white-space: nowrap; pointer-events: none; }
   .tile input.chk { position: absolute; z-index: 1; top: 6px; left: 6px; width: 26px; height: 26px; margin: 0; border-radius: 50%; cursor: pointer;
     -webkit-appearance: none; appearance: none; border: 2px solid #fff; background: rgba(0,0,0,.3); }
@@ -296,7 +300,7 @@ addEventListener('pageshow', applyTheme);
   /* ---------- Bar bawah ---------- */
   .toolbar, .bulk { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); width: calc(100% - 32px); max-width: 430px; z-index: 5; }
   .toolbar { display: flex; gap: 8px; padding: 8px; }
-  .toolbar > * { flex: 1; min-height: 48px; border-radius: 999px; font-weight: 600; font-size: 16px; }
+  .toolbar > * { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-height: 48px; border-radius: 999px; font-weight: 600; font-size: 16px; }
   .tb-ghost { background: rgba(255,255,255,.5); color: var(--tint); }
   .tb-ghost.off { color: var(--ink-2); }
   .tb-primary { background: var(--ink); color: #fff; }
@@ -306,6 +310,7 @@ addEventListener('pageshow', applyTheme);
   .bulk button { flex: 1; min-height: 44px; border-radius: 999px; font-weight: 600; font-size: 15px; background: rgba(11,18,32,.07); }
   .bulk #dlSel { background: var(--tint); color: #fff; }
   .bulk #delSel { background: var(--danger-bg); color: var(--danger); }
+  .bulk button, .lb .lbdel, .qc-acts .del { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   /* jauhkan bar dari kamera dan bila ada pilihan */
   body.camopen .toolbar, body.selecting .toolbar { display: none; }
   #session { padding-bottom: 90px; }
@@ -323,7 +328,11 @@ addEventListener('pageshow', applyTheme);
   .lb img.low { width: min(92vw, calc(80vh * var(--ar, 1))); height: auto; aspect-ratio: var(--ar, 1); }
   .lb video { max-width: 92vw; max-height: 80vh; border-radius: 18px; background: #000; }
   .lb .msg { max-width: 80vw; color: #fff; }
-  #lbStage { display: flex; align-items: center; justify-content: center; }
+  #lbStage { position: relative; display: flex; align-items: center; justify-content: center; }
+  .lb { overflow: hidden; }
+  /* gambar sebelah yang kelihatan masa menyapu, sebelum betul-betul bertukar */
+  .lb .ghost { position: absolute; top: 50%; left: 50%; pointer-events: none; }
+  .lb .vghost { display: flex; align-items: center; justify-content: center; width: min(92vw, calc(80vh * 1.78)); aspect-ratio: 16 / 9; border-radius: 18px; background: #000; color: #fff; font-size: 40px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
   .lb .lbdel { position: absolute; z-index: 1; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 9px 22px; border-radius: 99px; background: rgba(255,255,255,.18); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
   .lb .lbdel.armed { background: #D1283A; }
   .lbx, .lbn { position: absolute; z-index: 1; width: 48px; height: 48px; padding: 0; border-radius: 50%; color: #fff; background: rgba(255,255,255,.18); }
@@ -541,16 +550,16 @@ addEventListener('pageshow', applyTheme);
     </div>
 
     <nav class="toolbar glass-pill" aria-label="Actions">
-      <a class="btn tb-ghost" id="zipBtn">Download all</a>
-      <button class="tb-primary" id="doneBtn">Done</button>
+      <a class="btn tb-ghost" id="zipBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download all</a>
+      <button class="tb-primary" id="doneBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Done</button>
     </nav>
 
     <div class="glass bulk hidden" id="bulk">
       <b id="selCount"></b>
       <div class="row">
-        <button id="dlSel">Download</button>
-        <button id="delSel">Delete</button>
-        <button id="clearSel">Cancel</button>
+        <button id="dlSel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg> Download</button>
+        <button id="delSel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg> Delete</button>
+        <button id="clearSel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Cancel</button>
       </div>
     </div>
   </section>
@@ -603,7 +612,7 @@ addEventListener('pageshow', applyTheme);
     <video id="lbVid" class="hidden" controls playsinline></video>
     <p id="lbErr" class="msg hidden">This browser can't play this video, but you can still download it.</p>
   </div>
-  <button class="lbdel" id="lbDel" type="button">Delete</button>
+  <button class="lbdel" id="lbDel" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg> Delete</button>
   <button class="lbn next" id="lbNext" aria-label="Next"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
 </div>
 <script>
@@ -615,6 +624,15 @@ const photoUrl = (n, dl) => `${API}/sessions/${sid}/photos/${n}${dl ? `?download
 let stream = null, facing = 'environment', busy = false, poll = null, sig = null;
 let camMode = 'photo', recorder = null, recTimer = null, wake = null;
 const localThumbs = new Map(); // gambar yang baru disnap: tak perlu muat turun semula
+// tanda skeleton pada gambar/kotak sehingga siap dimuatkan (atau gagal)
+function skeleton(box, media = box) {
+  if (media.tagName === 'IMG' && media.complete && media.naturalWidth) return box;
+  box.classList.add('skel');
+  const done = () => box.classList.remove('skel');
+  media.addEventListener(media.tagName === 'VIDEO' ? 'loadeddata' : 'load', done, { once: true });
+  media.addEventListener('error', done, { once: true });
+  return box;
+}
 const thumbUrl = (n) => localThumbs.get(n) || `${photoUrl(n)}?thumb=1`;
 
 const fmt = (b) => b <= 0 ? '0 KB' : b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -631,6 +649,7 @@ const countText = (total, videos = 0, files = 0) =>
 const ICON_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
 const ICON_NEXT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 const ICON_SHARE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+const ICON_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ICON_TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 // pill kecil berikon; teks dimasukkan sebagai teks biasa
 function pill(kind, d, text) {
@@ -752,7 +771,7 @@ async function loadList() {
     if (s.covers.length) {
       const stack = el('span', 'cover');
       // yang belakang dimasukkan dulu supaya gambar pertama duduk di atas
-      stack.append(...[...s.covers].reverse().map((n) => Object.assign(el('img', ''), { src: `${API}/sessions/${s.id}/photos/${n}?thumb=1`, alt: '', loading: 'lazy' })));
+      stack.append(...[...s.covers].reverse().map((n) => { const img = el('img', ''); Object.assign(img, { alt: '', loading: 'lazy' }); skeleton(img); img.src = `${API}/sessions/${s.id}/photos/${n}?thumb=1`; return img; }));
       a.append(stack);
     }
     a.append(body, Object.assign(el('span', 'chevron'), { innerHTML: ICON_NEXT }));
@@ -898,7 +917,8 @@ async function loadSession(first) {
         // #t=0.1 supaya telefon tunjuk bingkai pertama, bukan kotak hitam
         const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'metadata', src: photoUrl(p.name) + '#t=0.1' });
         media.append(v, Object.assign(document.createElement('span'), { textContent: `▶ ${fmt(p.size)}` }));
-      } else if (isImage(p.name)) media = Object.assign(new Image(), { src: thumbUrl(p.name), alt: p.original || '', loading: 'lazy', decoding: 'async' });
+        skeleton(media, v);
+      } else if (isImage(p.name)) { media = new Image(); Object.assign(media, { alt: p.original || '', loading: 'lazy', decoding: 'async' }); skeleton(media); media.src = thumbUrl(p.name); }
       else { // lampiran bukan gambar: tunjuk jenis dan nama fail
         media = Object.assign(document.createElement('div'), { className: 'ftile' });
         const ext = /\.([a-z0-9]{1,5})$/i.exec(p.original)?.[1].toUpperCase() || 'FILE';
@@ -1043,7 +1063,8 @@ function recordEditor(r, onSaved) {
   const form = recordForm(box, r.id, (saved) => { Object.assign(r, saved); onSaved(); });
   form.fill(r);
   const acts = el('div', 'qc-acts');
-  const del = el('button', 'text-btn del', 'Delete record');
+  const del = el('button', 'text-btn del');
+  del.innerHTML = `${ICON_TRASH} Delete record`;
   del.onclick = async () => {
     if (!confirm("Delete this record and its checklist? This can't be undone.")) return;
     const res = await api(`/records/${r.id}`, { method: 'DELETE' });
@@ -1377,6 +1398,11 @@ function stopLbVideo() {
   const v = $('#lbVid');
   v.pause(); v.removeAttribute('src'); v.load();
 }
+// nisbah gambar kalau gambar kecilnya dah ada di grid; kalau belum, anggar gambar tegak
+function tileRatio(n) {
+  const seen = [...document.querySelectorAll('#grid .tile')].find((t) => t.dataset.name === n)?.querySelector('img');
+  return seen?.naturalHeight ? seen.naturalWidth / seen.naturalHeight : 0.75;
+}
 function openLb(n) {
   lbName = n;
   disarmDelete();
@@ -1388,18 +1414,21 @@ function openLb(n) {
   if (video) { $('#lbImg').removeAttribute('src'); $('#lbVid').src = photoUrl(n); $('#lbVid').play().catch(() => {}); }
   else {
     const low = $('#lbImg');
-    low.classList.add('low');
-    low.style.removeProperty('--ar');
-    low.style.visibility = 'hidden'; // tunggu nisbah gambar diketahui, supaya tiada kotak kosong
-    low.onload = () => { if (lbName === n && low.naturalHeight) { low.style.setProperty('--ar', low.naturalWidth / low.naturalHeight); low.style.visibility = ''; } };
+    low.classList.add('low', 'skel');
+    low.style.visibility = '';
+    // skeleton ikut nisbah gambar yang dah ada di grid (kalau belum, anggar gambar tegak)
+    low.style.setProperty('--ar', tileRatio(n));
+    const settle = () => { if (lbName === n) low.classList.remove('skel'); };
+    low.onload = () => { if (lbName === n && low.naturalHeight) low.style.setProperty('--ar', low.naturalWidth / low.naturalHeight); settle(); };
+    low.onerror = settle;
     low.src = thumbUrl(n);
     const full = Object.assign(new Image(), { id: 'lbImg', alt: '' });
-    full.onload = () => { if (lbName === n) $('#lbImg').replaceWith(full); };
+    full.onload = () => { if (lbName === n) { $('#lbImg').replaceWith(full); full.onload = full.onerror = null; } };
     full.src = photoUrl(n);
   }
   $('#lb').classList.remove('hidden');
 }
-function closeLb() { disarmDelete(); lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
+function closeLb() { document.querySelectorAll('#lbStage .ghost').forEach((g) => g.remove()); disarmDelete(); lbName = null; stopLbVideo(); $('#lb').classList.add('hidden'); $('#lbImg').removeAttribute('src'); }
 $('#lbVid').onerror = () => {
   if (!$('#lbVid').getAttribute('src')) return;
   $('#lbVid').classList.add('hidden'); $('#lbErr').classList.remove('hidden');
@@ -1408,19 +1437,38 @@ const lbList = () => photoNames.filter((n) => isVideo(n) || isImage(n)); // yang
 function stepLb(d) {
   const list = lbList();
   const i = list.indexOf(lbName);
-  if (i >= 0) openLb(list[(i + d + list.length) % list.length]);
+  if (i < 0) return;
+  openLb(list[(i + d + list.length) % list.length]);
+  // pulangkan janji supaya gambar sebelah (ghost) kekal sehingga gambar sebenar siap dilukis
+  const img = $('#lbImg');
+  if (img.classList.contains('hidden') || (img.complete && img.naturalWidth && !img.classList.contains('skel'))) return;
+  return new Promise((done) => { for (const ev of ['load', 'error']) img.addEventListener(ev, done, { once: true }); setTimeout(done, 250); });
+}
+// gambar sebelah untuk dipaparkan masa menyapu
+function peekLb(d) {
+  const list = lbList();
+  const i = list.indexOf(lbName);
+  if (i < 0 || list.length < 2) return null;
+  const n = list[(i + d + list.length) % list.length];
+  if (isVideo(n)) return Object.assign(document.createElement('div'), { className: 'vghost', textContent: '\u25B6' });
+  const g = Object.assign(new Image(), { alt: '', className: 'low skel' });
+  g.style.setProperty('--ar', tileRatio(n));
+  g.onload = () => { if (g.naturalHeight) g.style.setProperty('--ar', g.naturalWidth / g.naturalHeight); g.classList.remove('skel'); };
+  g.onerror = () => g.classList.remove('skel');
+  g.src = thumbUrl(n);
+  return g;
 }
 $('#lbClose').onclick = closeLb;
 // padam dari paparan: tekan dua kali, tanpa popup
 let delArmed = 0;
 function disarmDelete() {
   clearTimeout(delArmed); delArmed = 0;
-  $('#lbDel').textContent = 'Delete';
+  $('#lbDel').innerHTML = `${ICON_TRASH} Delete`;
   $('#lbDel').classList.remove('armed');
 }
 $('#lbDel').onclick = async () => {
   if (!delArmed) {
-    $('#lbDel').textContent = 'Tap again to delete';
+    $('#lbDel').innerHTML = `${ICON_TRASH} Tap again to delete`;
     $('#lbDel').classList.add('armed');
     delArmed = setTimeout(disarmDelete, 3000);
     return;
@@ -1437,21 +1485,45 @@ $('#lbDel').onclick = async () => {
 };
 $('#lbPrev').onclick = () => slideLb(-1);
 $('#lbNext').onclick = () => slideLb(1);
-// macam galeri telefon: gambar ikut jari, meluncur keluar, yang seterusnya masuk
-function swiper(box, stage, step, canStep) {
+// macam galeri telefon: gambar ikut jari, gambar sebelah kelihatan bergerak sama, lepas tu bertukar
+function swiper(box, stage, step, canStep, peek) {
   let from = null, dx = 0, busy = false;
+  const ghosts = {};
   const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
-  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out' }).finished.catch(() => {});
+  // fill: forwards supaya tak ada bingkai kosong antara habis animasi dan pertukaran gambar
+  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+  const reset = () => { stage.getAnimations().forEach((a) => a.cancel()); stage.style.transform = ''; };
+  const ghost = (d) => {
+    if (!peek) return null;
+    if (!ghosts[d]) {
+      const g = peek(d);
+      if (!g) return null;
+      g.classList.add('ghost');
+      g.style.transform = `translate(-50%, -50%) translateX(${d * innerWidth}px)`;
+      stage.append(g);
+      ghosts[d] = g;
+    }
+    return ghosts[d];
+  };
+  const clearGhosts = () => { for (const k of Object.keys(ghosts)) { ghosts[k].remove(); delete ghosts[k]; } };
   async function slide(d, at = 0) {
     if (busy || !canStep()) return;
     busy = true;
+    const g = ghost(d);
     await glide(at, -d * innerWidth);
-    stage.style.transform = '';
-    step(d);
-    await glide(d * innerWidth, 0);
+    const ready = step(d);
+    reset();
+    if (g) { // gambar sebelah dah sampai tengah: kekal menutup sehingga gambar sebenar siap
+      g.style.transform = 'translate(-50%, -50%)';
+      await ready;
+    } else await glide(d * innerWidth, 0).then(reset);
+    clearGhosts();
     busy = false;
   }
-  const letGo = () => { if (dx) { stage.style.transform = ''; glide(dx, 0); } from = null; dx = 0; };
+  const letGo = () => {
+    if (dx) { const back = dx; stage.style.transform = ''; glide(back, 0).then(() => { reset(); clearGhosts(); }); }
+    from = null; dx = 0;
+  };
   box.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) return letGo(); // dua jari = zum
     const t = e.touches[0], video = e.target.closest('video');
@@ -1466,6 +1538,9 @@ function swiper(box, stage, step, canStep) {
     const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
     if (!dx && Math.abs(x) < Math.abs(y) * 1.5) return;
     dx = x;
+    const d = dx < 0 ? 1 : -1;
+    ghosts[-d]?.remove(); delete ghosts[-d]; // jari berpatah balik: buang gambar sebelah yang satu lagi
+    ghost(d);
     stage.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
   box.addEventListener('touchend', (e) => {
@@ -1478,7 +1553,7 @@ function swiper(box, stage, step, canStep) {
   box.addEventListener('touchcancel', letGo);
   return slide;
 }
-const slideLb = swiper($('#lb'), $('#lbStage'), stepLb, () => lbList().length > 1);
+const slideLb = swiper($('#lb'), $('#lbStage'), stepLb, () => lbList().length > 1, peekLb);
 $('#lb').onclick = (e) => { if (e.target === $('#lb')) closeLb(); };
 document.addEventListener('keydown', (e) => {
   if (!lbName) return;
@@ -1822,7 +1897,12 @@ function drawShot() {
   $('#lastShot').classList.toggle('hidden', !count || camMode !== 'photo');
   $('#shotCount').textContent = count;
   const src = unsent && newestShot ? newestShot : saved.length ? thumbUrl(saved.at(-1)) : '';
-  if (src && $('#shotImg').getAttribute('src') !== src) $('#shotImg').src = src;
+  if (src && $('#shotImg').getAttribute('src') !== src) {
+    const img = $('#shotImg');
+    img.classList.add('skel');
+    img.onload = img.onerror = () => img.classList.remove('skel');
+    img.src = src;
+  }
 }
 $('#lastShot').onclick = () => {
   if (unsent) return toast('Still uploading, try again in a moment');
@@ -2085,7 +2165,7 @@ const markDone = async () => {
   await labelJob; // biar title dari label sempat disimpan
   await qc?.save();
   const warning = unkept.size ? 'Some uploads failed. If you continue, they will be lost.' : 'Some files are not uploaded yet. They stay on this phone and upload when you open this session again.';
-  if (failed.length && !confirm(warning)) { btn.disabled = false; btn.textContent = 'Done'; return; }
+  if (failed.length && !confirm(warning)) { btn.disabled = false; btn.innerHTML = `${ICON_CHECK} Done`; return; }
   stopCam();
   await api(`/sessions/${sid}/done?${tzq()}`, { method: 'POST' }).catch((e) => { if (!isOffline(e)) throw e; });
   leaving = true;

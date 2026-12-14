@@ -54,6 +54,17 @@ addEventListener('pageshow', applyTheme);
   .view { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; padding: 0; border: 0; background: none; font: inherit; color: var(--tint); font-weight: 700; cursor: pointer; text-decoration: none; }
   .view img, .view video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .view video { background: #000; }
+  /* skeleton: kotak berkilau sementara gambar dimuatkan, saiz sama macam gambar sebenar */
+  @keyframes skel { to { background-position: -200% 0; } }
+  .skel { background: linear-gradient(100deg, rgba(120,140,170,.2) 30%, rgba(255,255,255,.55) 50%, rgba(120,140,170,.2) 70%) 0 0 / 200% 100%; animation: skel 1.3s linear infinite; }
+  .dark .skel { background: linear-gradient(100deg, rgba(255,255,255,.07) 30%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.07) 70%) 0 0 / 200% 100%; }
+  .lb img.skel, .lb img.low { width: min(94vw, calc(86vh * var(--ar, .75))); height: auto; aspect-ratio: var(--ar, .75); }
+  #lbBody { position: relative; display: flex; align-items: center; justify-content: center; }
+  .lb { overflow: hidden; }
+  /* gambar sebelah yang kelihatan masa menyapu */
+  .lb .ghost { position: absolute; top: 50%; left: 50%; pointer-events: none; }
+  .lb .vghost { display: flex; align-items: center; justify-content: center; width: min(94vw, calc(86vh * 1.78)); aspect-ratio: 16 / 9; border-radius: 14px; background: #000; color: #fff; font-size: 40px; }
+  @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
   .name { padding: 6px 8px 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .get { margin: 6px 8px 8px; padding: 7px; border-radius: 99px; background: rgba(10,108,255,.12); color: #0757CC; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
   .gone { margin-top: 60px; padding: 34px 22px; text-align: center; }
@@ -122,37 +133,83 @@ const isImage = (f) => f.name.endsWith('.jpg') || /\.(jpe?g|png|gif|webp)$/i.tes
 
 let viewable = [], current = -1; // gambar dan video yang boleh dipaparkan
 function openView(f) {
+  let ready = Promise.resolve();
   current = viewable.indexOf(f);
   for (const id of ['#lbPrev', '#lbNext']) $(id).classList.toggle('hidden', viewable.length < 2);
-  const el = isVideo(f) ? make('video', { src: fileUrl(f.name), controls: true, autoplay: true, playsInline: true }) : make('img', { src: fileUrl(f.name), alt: '' });
-  $('#lbBody').replaceChildren(el);
+  let el;
+  if (isVideo(f)) el = make('video', { src: fileUrl(f.name), controls: true, autoplay: true, playsInline: true });
+  else { // skeleton sebesar gambar (nisbah dari gambar kecil di grid) sampai gambar penuh siap
+    el = make('img', { alt: '', className: 'skel' });
+    el.style.setProperty('--ar', f.ar || 0.75);
+    ready = new Promise((done) => { el.onload = el.onerror = () => { el.classList.remove('skel'); el.style.removeProperty('--ar'); done(); }; setTimeout(done, 2500); });
+    el.src = fileUrl(f.name);
+  }
+  for (const c of [...$('#lbBody').children]) if (!c.classList.contains('ghost')) c.remove(); // gambar sebelah (ghost) kekal menutup sampai siap
+  $('#lbBody').append(el);
   $('#lb').classList.remove('hidden');
+  return ready;
+}
+// gambar sebelah untuk dipaparkan masa menyapu
+function peekView(d) {
+  if (current < 0 || viewable.length < 2) return null;
+  const f = viewable[(current + d + viewable.length) % viewable.length];
+  if (isVideo(f)) return make('div', { className: 'vghost', textContent: '\u25B6' });
+  const g = make('img', { alt: '', className: 'low skel' });
+  g.style.setProperty('--ar', f.ar || 0.75);
+  g.onload = () => { if (g.naturalHeight) g.style.setProperty('--ar', g.naturalWidth / g.naturalHeight); g.classList.remove('skel'); };
+  g.onerror = () => g.classList.remove('skel');
+  g.src = fileUrl(f.name, 'thumb=1');
+  return g;
 }
 const closeView = () => { current = -1; $('#lbBody').replaceChildren(); $('#lb').classList.add('hidden'); };
 $('#lbClose').onclick = closeView;
 $('#lb').onclick = (e) => { if (e.target === $('#lb')) closeView(); };
-const step = (d) => { if (current >= 0 && viewable.length > 1) openView(viewable[(current + d + viewable.length) % viewable.length]); };
+const step = (d) => (current >= 0 && viewable.length > 1 ? openView(viewable[(current + d + viewable.length) % viewable.length]) : undefined);
 $('#lbPrev').onclick = () => slide(-1);
 $('#lbNext').onclick = () => slide(1);
 document.addEventListener('keydown', (e) => {
   if ($('#lb').classList.contains('hidden')) return;
   if (e.key === 'Escape') closeView(); else if (e.key === 'ArrowLeft') slide(-1); else if (e.key === 'ArrowRight') slide(1);
 });
-// macam galeri telefon: gambar ikut jari, meluncur keluar, yang seterusnya masuk
-function swiper(box, stage, step, canStep) {
+// macam galeri telefon: gambar ikut jari, gambar sebelah kelihatan bergerak sama, lepas tu bertukar
+function swiper(box, stage, step, canStep, peek) {
   let from = null, dx = 0, busy = false;
+  const ghosts = {};
   const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
-  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out' }).finished.catch(() => {});
+  // fill: forwards supaya tak ada bingkai kosong antara habis animasi dan pertukaran gambar
+  const glide = (a, b) => stage.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+  const reset = () => { stage.getAnimations().forEach((a) => a.cancel()); stage.style.transform = ''; };
+  const ghost = (d) => {
+    if (!peek) return null;
+    if (!ghosts[d]) {
+      const g = peek(d);
+      if (!g) return null;
+      g.classList.add('ghost');
+      g.style.transform = `translate(-50%, -50%) translateX(${d * innerWidth}px)`;
+      stage.append(g);
+      ghosts[d] = g;
+    }
+    return ghosts[d];
+  };
+  const clearGhosts = () => { for (const k of Object.keys(ghosts)) { ghosts[k].remove(); delete ghosts[k]; } };
   async function slide(d, at = 0) {
     if (busy || !canStep()) return;
     busy = true;
+    const g = ghost(d);
     await glide(at, -d * innerWidth);
-    stage.style.transform = '';
-    step(d);
-    await glide(d * innerWidth, 0);
+    const ready = step(d);
+    reset();
+    if (g) { // gambar sebelah dah sampai tengah: kekal menutup sehingga gambar sebenar siap
+      g.style.transform = 'translate(-50%, -50%)';
+      await ready;
+    } else await glide(d * innerWidth, 0).then(reset);
+    clearGhosts();
     busy = false;
   }
-  const letGo = () => { if (dx) { stage.style.transform = ''; glide(dx, 0); } from = null; dx = 0; };
+  const letGo = () => {
+    if (dx) { const back = dx; stage.style.transform = ''; glide(back, 0).then(() => { reset(); clearGhosts(); }); }
+    from = null; dx = 0;
+  };
   box.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) return letGo(); // dua jari = zum
     const t = e.touches[0], video = e.target.closest('video');
@@ -167,6 +224,9 @@ function swiper(box, stage, step, canStep) {
     const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
     if (!dx && Math.abs(x) < Math.abs(y) * 1.5) return;
     dx = x;
+    const d = dx < 0 ? 1 : -1;
+    ghosts[-d]?.remove(); delete ghosts[-d]; // jari berpatah balik: buang gambar sebelah yang satu lagi
+    ghost(d);
     stage.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
   box.addEventListener('touchend', (e) => {
@@ -179,7 +239,7 @@ function swiper(box, stage, step, canStep) {
   box.addEventListener('touchcancel', letGo);
   return slide;
 }
-const slide = swiper($('#lb'), $('#lbBody'), step, () => current >= 0 && viewable.length > 1);
+const slide = swiper($('#lb'), $('#lbBody'), step, () => current >= 0 && viewable.length > 1, peekView);
 
 function tile(f, label) {
   const box = make('div', { className: 'tile' });
@@ -187,10 +247,17 @@ function tile(f, label) {
   let view;
   if (isVideo(f)) {
     view = make('button', { type: 'button', className: 'view' });
-    view.append(make('video', { src: `${fileUrl(f.name)}#t=0.1`, muted: true, playsInline: true, preload: 'metadata' }));
+    const vid = make('video', { src: `${fileUrl(f.name)}#t=0.1`, muted: true, playsInline: true, preload: 'metadata' });
+    view.classList.add('skel');
+    vid.onloadeddata = vid.onerror = () => view.classList.remove('skel');
+    view.append(vid);
   } else if (isImage(f)) {
     view = make('button', { type: 'button', className: 'view' });
-    view.append(make('img', { src: fileUrl(f.name, 'thumb=1'), alt: '', loading: 'lazy' }));
+    const img = make('img', { alt: '', loading: 'lazy', className: 'skel' });
+    img.onload = () => { img.classList.remove('skel'); if (img.naturalHeight) f.ar = img.naturalWidth / img.naturalHeight; };
+    img.onerror = () => img.classList.remove('skel');
+    img.src = fileUrl(f.name, 'thumb=1');
+    view.append(img);
   } else view = make('a', { className: 'view', href: download, textContent: /\.([a-z0-9]{1,5})$/i.exec(f.original || '')?.[1].toUpperCase() || 'FILE' });
   if (view.tagName === 'BUTTON') { view.setAttribute('aria-label', `View ${label}`); view.onclick = () => openView(f); }
   box.append(view, make('span', { className: 'name', textContent: label, title: label }), make('a', { className: 'get', href: download, textContent: `Download · ${fmt(f.size)}` }));
