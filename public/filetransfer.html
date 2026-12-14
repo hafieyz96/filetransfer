@@ -149,7 +149,9 @@ addEventListener('pageshow', applyTheme);
   .sharebox .btn-soft { margin-top: 10px; }
   .sharebox .foot { display: flex; justify-content: space-between; margin-top: 14px; }
   .sharebox .stop { color: var(--danger); }
-  #shareSessBtn { margin-top: 18px; }
+  .sess-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .sess-btns .btn-soft, .sess-btns .destructive { margin: 0; width: 100%; max-width: none; min-height: 54px; padding: 12px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  #sessions .empty { padding: 12px 16px; font-size: 14px; }
   #sessSearch { margin-bottom: 8px; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-size: 16px; }
   #sessSearch::placeholder { font-size: 14px; }
   .empty { text-align: center; color: var(--ink-2); padding: 28px 16px; font-size: 15px; }
@@ -526,9 +528,10 @@ addEventListener('pageshow', applyTheme);
       </div>
     </div>
 
-    <button class="btn-soft" id="shareSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg> Share session</button>
-
-    <button class="destructive" id="delSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg> Delete session</button>
+    <div class="sess-btns">
+      <button class="btn-soft" id="shareSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5v10h14V11h-2"/></svg> Share session</button>
+      <button class="destructive" id="delSessBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg> Delete session</button>
+    </div>
 
     <nav class="toolbar glass-pill" aria-label="Actions">
       <a class="btn tb-ghost" id="zipBtn">Download all</a>
