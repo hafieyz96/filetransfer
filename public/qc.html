@@ -38,6 +38,7 @@ addEventListener('pageshow', applyTheme);
   .primary { background: var(--tint); color: #fff; }
   .dark .primary { background: #0A6CFF; }
   .add-row { margin-top: 14px; }
+  .filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   /* sama seperti butang balik di page session */
   .btn.back { min-height: 40px; height: 40px; padding: 0 16px 0 12px; border: 1px solid var(--edge); border-radius: 999px; color: var(--tint); font-weight: 500; box-shadow: 0 6px 18px rgba(20,40,70,.12); }
   .link { background: none; color: var(--tint); padding: 4px 6px; }
@@ -250,11 +251,18 @@ async function showDashboard() {
         h('div', {}, h('span', { textContent: r.name }), h('b', { textContent: r.count })),
         h('i', { style: `width:${(r.count / max) * 100}%` }))) : [h('p', { className: 'sub', textContent: empty })]));
   };
-  const select = h('select', { ariaLabel: 'Month', onchange: () => load().catch((e) => body.replaceChildren(h('p', { className: 'card err', textContent: e.message }))) });
+  const reload = () => load().catch((e) => body.replaceChildren(h('p', { className: 'card err', textContent: e.message })));
+  const select = h('select', { ariaLabel: 'Month', onchange: reload });
+  const who = h('select', { ariaLabel: 'User', onchange: reload }); // master admin sahaja
+  const filters = h('div', { className: 'add-row filters' }, select);
   async function load() {
-    const month = select.value;
-    const d = await api(`/dashboard?month=${month}`);
-    if (select.value !== month) return; // pengguna dah pilih bulan lain
+    const month = select.value, user = who.value;
+    const d = await api(`/dashboard?month=${month}&user=${user}`);
+    if (select.value !== month || who.value !== user) return; // pengguna dah pilih yang lain
+    if (d.people && !who.options.length) {
+      who.append(new Option('All users', ''), ...d.people.map((p) => new Option(p.name, p.id)));
+      filters.prepend(who);
+    }
     if (!select.options.length) {
       select.append(new Option('All time', ''), ...d.months.map((m) => new Option(monthName(m.month), m.month)).reverse());
     }
@@ -270,7 +278,7 @@ async function showDashboard() {
   await load();
   app.replaceChildren(
     h('div', { className: 'nav' }, backLink('Back', '/filetransfer'), link('Records', '/filetransfer/records')),
-    h('h1', { textContent: 'Dashboard' }), h('div', { className: 'add-row' }, select), body);
+    h('h1', { textContent: 'Dashboard' }), filters, body);
 }
 
 // ================= Settings =================
