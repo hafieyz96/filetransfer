@@ -147,6 +147,10 @@ addEventListener('pageshow', applyTheme);
   .sess .size { margin-left: 2px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .sess .meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 6px; }
   .sess .date { display: block; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  /* pemilik (master admin sahaja): avatar huruf awal macam kad profile */
+  .owner, .qc-row .body span.owner { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .owner i, .qc-row .body .owner i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #0A6CFF; color: #fff; font-style: normal; font-size: 9px; font-weight: 700; }
+  #startedAt .owner { margin-left: 8px; }
   .pill.file { background: rgba(255,149,0,.18); color: #8a5200; }
   .pill.video { background: rgba(137,68,214,.14); color: #6B2FB3; }
   .chevron { display: flex; color: rgba(11,18,32,.3); }
@@ -698,6 +702,14 @@ const originals = new Map(); // nama asal setiap lampiran
 const IMAGE_NAME = /\.(jpe?g|png|gif|webp)$/i;
 const isImage = (n) => n.endsWith('.jpg') || IMAGE_NAME.test(originals.get(n) || '');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function ownerTag(name) {
+  const tag = document.createElement('span'), avatar = document.createElement('i');
+  tag.className = 'owner';
+  avatar.textContent = name.split(' ').slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase();
+  avatar.ariaHidden = 'true';
+  tag.append(avatar, name);
+  return tag;
+}
 const countText = (total, videos = 0, files = 0) =>
   [total - videos - files && plural(total - videos - files, 'photo'), videos && plural(videos, 'video'), files && plural(files, 'file')].filter(Boolean).join(' · ') || '0 photos';
 const ICON_DOWN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>';
@@ -876,7 +888,7 @@ async function loadList() {
     body.append(head, pills);
     // tarikh dan amaran padam sebaris (turun baris kalau tak muat)
     const meta = el('span', 'meta');
-    if (s.owner) meta.append(el('span', 'date', `\u{1F464} ${s.owner}`)); // master admin: siapa punya
+    if (s.owner) meta.append(ownerTag(s.owner)); // master admin: siapa punya
     if (s.name) meta.append(el('span', 'date', fmtDate(s.created))); // tanpa nama, tajuk dah tunjuk tarikh
     const soon = endingSoon(s, s.count);
     if (soon) meta.append(el('span', 'expiry warn', `\u26A0 ${s.downloadedAt ? 'Downloaded' : 'Not downloaded'} \u00B7 deletes in ${timeLeft(s)}`));
@@ -995,7 +1007,7 @@ async function loadSession(first) {
   if (r.status === 404) { clearInterval(poll); stopCam(); return show('ended'); }
   if (!r.ok) throw new TypeError('Server unavailable');
   const s = await r.json();
-  $('#startedAt').textContent = `Started ${fmtDate(s.created)}${s.owner ? ` by ${s.owner}` : ''}`;
+  $('#startedAt').replaceChildren(`Started ${fmtDate(s.created)}`, ...(s.owner ? [ownerTag(s.owner)] : []));
   $('#chip').textContent = s.downloadedAt ? 'Downloaded' : s.done ? 'Done' : 'In progress';
   $('#chip').classList.toggle('done', !!(s.done || s.downloadedAt));
   const soon = endingSoon(s, s.photos.length);
@@ -1201,7 +1213,8 @@ function recordRow(r) {
   const describe = () => {
     title.replaceChildren([r.model || 'No model', r.serial].filter(Boolean).join(' · '), statusTag(r));
     line1.textContent = [r.customer, r.so && `SO ${r.so}`].filter(Boolean).join(' · ');
-    line2.textContent = [dayName(r.date), r.qty && `Qty ${r.qty}`, r.dept && `Dept ${r.dept}`, r.checker, r.owner && `\u{1F464} ${r.owner}`].filter(Boolean).join(' · ');
+    line2.textContent = [dayName(r.date), r.qty && `Qty ${r.qty}`, r.dept && `Dept ${r.dept}`, r.checker].filter(Boolean).join(' · ');
+    if (r.owner) line2.append(' ', ownerTag(r.owner));
   };
   describe();
   body.append(title, line1, line2);
