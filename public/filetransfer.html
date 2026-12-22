@@ -1050,6 +1050,7 @@ async function loadSession(first) {
   }
   updateSel();
   drawShot();
+  sessionRecord = s.record;
   showRecord(s.record);
   show('session');
 }
@@ -2014,6 +2015,41 @@ async function readSerial(shot) {
   return found.map((b) => b.text.trim().toUpperCase()).find((t) => SERIAL_CODE.test(t)) || '';
 }
 
+// ---------- Set beberapa unit: label "1 OF 15" dan "15 OF 15" -> "26SEC016453-016467" ----------
+const ONE_SERIAL = /^(\d{2}[A-Z]{2,4})(\d{6})$/; // 6 digit, sama seperti yang checklist dan carian faham
+// julat yang bilangannya tepat sama dengan qty, dan merangkumi serial sedia ada; '' kalau belum cukup
+function serialRange(seen, qty, current) {
+  if (!(qty > 1) || (current && !ONE_SERIAL.test(current))) return ''; // sudah julat, atau ditaip lain
+  const all = [current, ...seen].map((v) => ONE_SERIAL.exec(v || '')).filter(Boolean);
+  for (const [, prefix, from] of all) {
+    const to = String(Number(from) + qty - 1).padStart(6, '0');
+    if (!all.some((m) => m[1] === prefix && m[2] === to)) continue;
+    if (!current || (current >= prefix + from && current <= prefix + to)) return `${prefix}${from}-${to}`;
+  }
+  return '';
+}
+let sessionRecord = null; // rekod session ini, dikemas kini setiap loadSession
+const seenSerials = new Set();
+let rangeChain = Promise.resolve();
+const openSet = () => Number(sessionRecord?.qty) > 1 && !(sessionRecord.serial || '').includes('-');
+// gambar selepas label pertama: barcode sahaja dibaca, selagi julat belum lengkap
+function watchSerialRange(shot) {
+  if (!labelBusy && !openSet()) return;
+  const reading = readSerial(shot).catch((e) => console.warn('barcode', e));
+  rangeChain = rangeChain.then(async () => {
+    const serial = await reading;
+    if (!serial) return;
+    seenSerials.add(serial);
+    await labelJob; // qty datang daripada label pertama
+    if (!openSet()) return;
+    const range = serialRange(seenSerials, Number(sessionRecord.qty), sessionRecord.serial);
+    if (!range) return;
+    await patchRecord(sid, { set: { serial: range } });
+    toast(`Serial: ${range}`);
+    await loadSession();
+  }).catch((e) => console.warn('serial range', e));
+}
+
 let labelBusy = false;
 function labelNote(text, bad) {
   if (nameDirty) return;
@@ -2133,6 +2169,7 @@ $('#snapBtn').onclick = async () => {
     const [blob, thumb] = await Promise.all([toJpeg(c, 0.92), makeThumb(c)]);
     queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb);
     if (firstPhoto) labelJob = titleFromLabel(c); // tak ditunggu, boleh terus snap
+    else watchSerialRange(c);
   } catch (e) { camMsg('Could not take the photo: ' + (e.message || e.name)); }
   busy = false;
 };
@@ -2327,6 +2364,7 @@ const markDone = async () => {
   btn.disabled = true; btn.textContent = 'Saving…';
   await photoChain;
   await labelJob; // biar title dari label sempat disimpan
+  await rangeChain;
   await qc?.save();
   const warning = unkept.size ? 'Some uploads failed. If you continue, they will be lost.' : 'Some files are not uploaded yet. They stay on this phone and upload when you open this session again.';
   if (failed.length && !confirm(warning)) { btn.disabled = false; btn.innerHTML = `${ICON_CHECK} Done`; return; }
@@ -2349,6 +2387,7 @@ $('.back').onclick = async (e) => {
   toast(pendingPhotos ? 'Finishing upload…' : 'Reading label… tap again to skip');
   await photoChain;
   await labelJob;
+  await rangeChain;
   if (!unkept.size) location.href = '/filetransfer';
 };
 
