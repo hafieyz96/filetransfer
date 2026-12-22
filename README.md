@@ -24,6 +24,15 @@ npm i -g pm2
 pm2 start ecosystem.config.js && pm2 save && pm2 startup
 ```
 
+## Akaun SnapOrder (`/filetransfer`)
+Setiap orang log masuk dengan username dan password sendiri. Pengguna hanya nampak session dan rekod dia; master admin nampak
+semua, urus akaun dan lihat log aktiviti di `/filetransfer/admin`. Setting (nama checker, department, checklist) dikongsi semua.
+
+- Kali pertama, page akan tunjuk **Set up accounts**: perlukan `ACCESS_PIN` dari `.env`, dan semua data lama jadi milik pengguna pertama.
+  Buat terus selepas deploy.
+- Data akaun dalam `data/filetransfer/app.db` (SQLite terbina dalam Node, perlu Node 22.13+). Password disimpan sebagai hash scrypt.
+- Lupa password master admin: padam `app.db*`, restart, dan set up semula. Semua data akan diserahkan kepada pengguna pertama yang baru.
+
 ## HTTPS untuk test (Cloudflare Tunnel, tanpa domain)
 ```bash
 cloudflared tunnel --url http://localhost:3000

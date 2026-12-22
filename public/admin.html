@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#D9E6EF">
+<title>SnapOrder · Users</title>
+<script>
+// tema sama seperti page lain (dipilih di Settings)
+(() => {
+  let t = 'light';
+  try { t = localStorage.getItem('ft_theme') || t; } catch {}
+  if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
+})();
+</script>
+<style>
+  :root { --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --danger: #D1283A; --page: #D9E6EF; --card: rgba(255,255,255,.55); --btn: rgba(255,255,255,.75); --field: #fff; --line: rgba(11,18,32,.08); }
+  html.dark { color-scheme: dark; --ink: #EEF2F8; --ink-2: rgba(238,242,248,.64); --tint: #5AA2FF; --danger: #FF7480; --page: #0D131C; --card: rgba(255,255,255,.06); --btn: rgba(255,255,255,.12); --field: #18212F; --line: rgba(255,255,255,.1); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 400 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; color: var(--ink); background: var(--page); min-height: 100dvh; padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom); }
+  main { max-width: 640px; margin: 0 auto; padding: 10px 0 60px; }
+  h1 { font-size: 28px; margin: 14px 4px 4px; }
+  h2 { font-size: 17px; margin: 0; }
+  p { margin: 0; }
+  button, .btn { font: inherit; color: inherit; border: 0; background: var(--btn); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border-radius: 14px; font-weight: 600; }
+  button:disabled { opacity: .45; }
+  .primary { background: #0A6CFF; color: #fff; }
+  .red { color: var(--danger); }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--ink); padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-top: 14px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  .item { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .sub { color: var(--ink-2); font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .err { color: var(--danger); font-size: 14px; font-weight: 600; }
+  a.link { color: var(--tint); }
+</style>
+</head>
+<body>
+<main>
+  <a class="btn" href="/filetransfer">‹ Sessions</a>
+  <h1>Users &amp; activity</h1>
+  <p class="err" id="error" role="alert"></p>
+
+  <div class="card">
+    <h2>Users</h2>
+    <div id="users"></div>
+  </div>
+
+  <form class="card" id="userForm">
+    <h2 id="formTitle">Add user</h2>
+    <input id="uName" placeholder="Username" aria-label="Username" autocapitalize="none" spellcheck="false" autocomplete="off" required>
+    <input id="uFull" placeholder="Full name" aria-label="Full name" autocomplete="off" required>
+    <input id="uPass" type="password" placeholder="Password (8+ characters)" aria-label="Password" autocomplete="new-password" minlength="8">
+    <p class="err" id="formErr" role="alert"></p>
+    <div class="row">
+      <button class="primary" type="submit" id="formSave">Add user</button>
+      <button type="button" id="formCancel" hidden>Cancel</button>
+    </div>
+  </form>
+
+  <div class="card">
+    <h2>Activity</h2>
+    <select id="who" aria-label="Show activity of"><option value="0">Everyone</option></select>
+    <div id="log"></div>
+    <button type="button" id="more" hidden>Show older</button>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const API = '/filetransfer/api';
+// teks sentiasa melalui textContent kerana nama datang daripada pengguna
+const el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+const when = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(API + path, { method, cache: 'no-store', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+    .catch(() => { throw new Error('No connection.'); });
+  if (r.status === 401 || r.status === 403) { location.href = '/filetransfer'; throw new Error('Please sign in.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+}
+const fail = (e) => { $('#error').textContent = e.message; };
+
+let editing = null; // pengguna yang sedang diubah
+function edit(user) {
+  editing = user;
+  $('#userForm').reset();
+  $('#formErr').textContent = '';
+  $('#formTitle').textContent = user ? `Edit ${user.username}` : 'Add user';
+  $('#formSave').textContent = user ? 'Save' : 'Add user';
+  $('#formCancel').hidden = !user;
+  $('#uPass').required = !user;
+  $('#uPass').placeholder = user ? 'New password (leave empty to keep)' : 'Password (8+ characters)';
+  if (user) { $('#uName').value = user.username; $('#uFull').value = user.fullname; $('#userForm').scrollIntoView({ behavior: 'smooth' }); }
+}
+$('#formCancel').onclick = () => edit(null);
+$('#userForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#formErr').textContent = '';
+  $('#formSave').disabled = true;
+  const body = { username: $('#uName').value, fullname: $('#uFull').value, password: $('#uPass').value };
+  try {
+    await (editing ? api(`/users/${editing.id}`, 'PATCH', body) : api('/users', 'POST', body));
+    edit(null);
+    await load();
+  } catch (err) { $('#formErr').textContent = err.message; }
+  $('#formSave').disabled = false;
+};
+
+async function loadUsers() {
+  const { users } = await api('/users');
+  $('#users').replaceChildren(...users.map((u) => {
+    const item = el('div', 'item');
+    item.append(
+      el('b', '', `${u.fullname}${u.role === 'admin' ? ' (master admin)' : ''}`),
+      el('span', 'sub', `${u.username} · ${plural(u.sessions, 'session')} · ${plural(u.records, 'record')} · ${u.lastActive ? `active ${when(u.lastActive)}` : 'never signed in'}`),
+    );
+    const acts = el('div', 'row');
+    const change = el('button', '', 'Edit');
+    change.type = 'button';
+    change.onclick = () => edit(u);
+    const seen = el('button', '', 'Activity');
+    seen.type = 'button';
+    seen.onclick = () => { $('#who').value = u.id; loadLog().then(() => $('#who').scrollIntoView({ behavior: 'smooth' })).catch(fail); };
+    acts.append(change, seen);
+    if (u.role !== 'admin') {
+      const del = el('button', 'red', 'Delete');
+      del.type = 'button';
+      del.onclick = async () => {
+        if (!confirm(`Delete the account "${u.username}"? They can no longer sign in. Their sessions and records stay, and only you can see them.`)) return;
+        try { await api(`/users/${u.id}`, 'DELETE'); if (editing?.id === u.id) edit(null); await load(); } catch (e) { fail(e); }
+      };
+      acts.append(del);
+    }
+    item.append(acts);
+    return item;
+  }));
+  const chosen = $('#who').value;
+  $('#who').replaceChildren(new Option('Everyone', 0), ...users.map((u) => new Option(u.fullname, u.id)));
+  $('#who').value = chosen;
+  if (!$('#who').value) $('#who').value = 0;
+}
+
+let oldest = 0;
+async function loadLog(older) {
+  const { activity } = await api(`/activity?user=${$('#who').value}&before=${older ? oldest : 0}`);
+  const rows = activity.map((a) => {
+    const item = el('div', 'item');
+    item.append(el('b', '', `${a.fullname || `${a.username} (deleted)`} · ${a.action}${a.count > 1 ? ` ×${a.count}` : ''}`));
+    const line = el('span', 'sub', [when(a.at), a.detail].filter(Boolean).join(' · '));
+    if (a.target) line.append(' · ', Object.assign(el('a', 'link', 'Open'), { href: `/filetransfer/s/${a.target}` }));
+    item.append(line);
+    return item;
+  });
+  if (older) $('#log').append(...rows);
+  else $('#log').replaceChildren(...(rows.length ? rows : [el('p', 'sub', 'No activity yet.')]));
+  if (activity.length) oldest = activity.at(-1).id;
+  $('#more').hidden = activity.length < 100;
+}
+$('#who').onchange = () => loadLog().catch(fail);
+$('#more').onclick = () => loadLog(true).catch(fail);
+
+const load = async () => { await loadUsers(); await loadLog(); };
+load().catch(fail);
+</script>
+</body>
+</html>

@@ -321,6 +321,10 @@ addEventListener('pageshow', applyTheme);
   .card-center { margin-top: 12vh; padding: 26px 20px; display: grid; gap: 12px; text-align: center; }
   .card-center h1 { font-size: 24px; }
   .card-center p { color: var(--ink-2); font-size: 15px; }
+  .card-center h2 { font-size: 16px; margin: 6px 0 0; text-align: left; }
+  .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; margin: 0 0 12px; font-size: 14px; }
+  .account b { margin-right: auto; padding-left: 4px; overflow-wrap: anywhere; }
+  .account .text-btn { font-size: 14px; text-decoration: none; }
   #loginErr { color: var(--danger); }
   .lb { touch-action: pinch-zoom; position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
   .lb img { max-width: 92vw; max-height: 80vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
@@ -420,16 +424,38 @@ addEventListener('pageshow', applyTheme);
   <section id="login" class="hidden">
     <form class="glass card-center" id="loginForm">
       <h1>SnapOrder</h1>
-      <p>Enter the access code.</p>
-      <input class="field" id="pin" type="password" placeholder="Access code" autocomplete="current-password" required>
+      <p>Sign in with your account.</p>
+      <input class="field" id="userName" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <input class="field" id="userPass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
       <button class="btn-primary" type="submit">Sign in</button>
-      <p id="loginErr"></p>
+      <p id="loginErr" role="alert"></p>
+    </form>
+    <!-- sekali sahaja, selagi belum ada akaun -->
+    <form class="glass card-center hidden" id="setupForm">
+      <h1>Set up accounts</h1>
+      <p>Done once. All existing sessions and records go to the first user.</p>
+      <input class="field" id="setupCode" type="password" placeholder="Current access code" aria-label="Current access code" autocomplete="off">
+      <h2>Master admin</h2>
+      <input class="field" id="adminName" value="admin" placeholder="Username" aria-label="Master admin username" autocapitalize="none" spellcheck="false" required>
+      <input class="field" id="adminPass" type="password" placeholder="Password (8+ characters)" aria-label="Master admin password" autocomplete="new-password" minlength="8" required>
+      <h2>First user</h2>
+      <input class="field" id="firstName" placeholder="Username" aria-label="First user username" autocapitalize="none" spellcheck="false" required>
+      <input class="field" id="firstFull" placeholder="Full name" aria-label="First user full name" autocomplete="off" required>
+      <input class="field" id="firstPass" type="password" placeholder="Password (8+ characters)" aria-label="First user password" autocomplete="new-password" minlength="8" required>
+      <button class="btn-primary" type="submit">Create accounts</button>
+      <p id="setupErr" role="alert"></p>
     </form>
   </section>
 
   <!-- Senarai semua session -->
   <section id="list" class="hidden">
     <div class="list-head">
+      <div class="account">
+        <b id="whoami"></b>
+        <a class="text-btn hidden" id="adminLink" href="/filetransfer/admin">Users &amp; activity</a>
+        <button class="text-btn" id="passBtn" type="button">Password</button>
+        <button class="text-btn" id="logoutBtn" type="button">Sign out</button>
+      </div>
       <div class="navbar">
         <h1 class="large-title">SnapOrder</h1>
         <a class="btn glass-pill gear" id="settingsBtn" href="/filetransfer/settings" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
@@ -582,7 +608,7 @@ addEventListener('pageshow', applyTheme);
 
   <dialog class="sharebox" id="shareBox" aria-labelledby="shareTitle">
     <h2 id="shareTitle">Share session</h2>
-    <p>Anyone with this link can view and download this session only. No access code needed.</p>
+    <p>Anyone with this link can view and download this session only. No sign-in needed.</p>
     <p id="shareUntil"></p>
     <input id="shareUrl" readonly aria-label="Share link">
     <button class="btn-primary" id="shareCopy">Copy link</button>
@@ -591,6 +617,17 @@ addEventListener('pageshow', applyTheme);
       <button class="text-btn stop" id="shareStop">Stop sharing</button>
       <button class="text-btn" id="shareClose">Close</button>
     </div>
+  </dialog>
+
+  <dialog class="sharebox" id="passBox" aria-labelledby="passTitle">
+    <form id="passForm">
+      <h2 id="passTitle">Change password</h2>
+      <input type="password" id="passOld" placeholder="Current password" aria-label="Current password" autocomplete="current-password" required>
+      <input type="password" id="passNew" placeholder="New password (8+ characters)" aria-label="New password" autocomplete="new-password" minlength="8" required>
+      <p id="passErr" role="alert"></p>
+      <button class="btn-primary" type="submit">Save</button>
+      <div class="foot"><button class="text-btn" id="passClose" type="button">Close</button></div>
+    </form>
   </dialog>
 
   <!-- Tamat -->
@@ -676,7 +713,7 @@ function show(name) { for (const s of ['login', 'list', 'session', 'records', 'e
 
 async function api(path, opts) {
   const r = await fetch(API + path, { cache: 'no-store', ...opts });
-  if (r.status === 401) { clearInterval(poll); stopCam(); show('login'); throw new Error('auth'); }
+  if (r.status === 401) { clearInterval(poll); stopCam(); showLogin(await r.json().catch(() => ({}))); throw new Error('auth'); }
   return r;
 }
 function renderStorage(el, st) {
@@ -695,12 +732,57 @@ function toast(msg) {
 }
 
 // ---------- Log masuk ----------
-$('#loginForm').onsubmit = async (e) => {
+let me = null; // { id, username, fullname, role }; kekal null kalau page dibuka tanpa line
+const uid = () => me?.id || Number(stored('ft_uid')) || 0;
+function showLogin(info = {}) {
+  show('login');
+  $('#loginForm').classList.toggle('hidden', !!info.setup);
+  $('#setupForm').classList.toggle('hidden', !info.setup);
+  $('#setupCode').classList.toggle('hidden', !info.needCode);
+  $('#setupCode').required = !!info.needCode;
+}
+function signedIn(user) {
+  me = user;
+  if (stored('ft_uid') && stored('ft_uid') !== String(user.id)) keep('ft_checker', ''); // pengguna lain di fon yang sama
+  keep('ft_uid', String(user.id));
+  $('#whoami').textContent = user.fullname;
+  $('#adminLink').classList.toggle('hidden', user.role !== 'admin');
+}
+const postJson = (path, body) => fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+async function submit(path, body, box) {
+  box.textContent = '';
+  try {
+    const r = await postJson(path, body);
+    if (r.ok) return location.reload();
+    box.textContent = (await r.json().catch(() => ({}))).error || 'Something went wrong.';
+  } catch { box.textContent = 'No connection.'; }
+}
+$('#loginForm').onsubmit = (e) => {
   e.preventDefault();
-  $('#loginErr').textContent = '';
-  const r = await fetch(API + '/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value }) });
-  if (r.ok) location.reload();
-  else $('#loginErr').textContent = r.status === 429 ? 'Too many attempts, please wait a moment.' : r.status === 503 ? 'The server is not set up yet.' : 'Wrong code.';
+  submit('/login', { username: $('#userName').value, password: $('#userPass').value }, $('#loginErr'));
+};
+$('#setupForm').onsubmit = (e) => {
+  e.preventDefault();
+  submit('/setup', {
+    code: $('#setupCode').value,
+    admin: { username: $('#adminName').value, password: $('#adminPass').value },
+    user: { username: $('#firstName').value, fullname: $('#firstFull').value, password: $('#firstPass').value },
+  }, $('#setupErr'));
+};
+$('#logoutBtn').onclick = async () => {
+  try { await postJson('/logout'); location.reload(); } catch { toast('No connection.'); }
+};
+$('#passBtn').onclick = () => { $('#passForm').reset(); $('#passErr').textContent = ''; $('#passBox').showModal(); };
+$('#passClose').onclick = () => $('#passBox').close();
+$('#passForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#passErr').textContent = '';
+  try {
+    const r = await postJson('/password', { current: $('#passOld').value, password: $('#passNew').value });
+    if (!r.ok) return void ($('#passErr').textContent = (await r.json().catch(() => ({}))).error || 'Could not change the password.');
+    $('#passBox').close();
+    toast('Password changed');
+  } catch { $('#passErr').textContent = 'No connection.'; }
 };
 
 // ---------- Senarai ----------
@@ -744,7 +826,7 @@ async function loadList() {
   const row = (s) => {
     const d = document.createElement('div');
     d.className = 'sess';
-    d.dataset.search = `${s.name} ${fmtDate(s.created)}`.toLowerCase();
+    d.dataset.search = `${s.name} ${fmtDate(s.created)} ${s.owner || ''}`.toLowerCase();
     // bina dengan textContent kerana nama datang daripada pengguna
     const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
     const a = Object.assign(el('a', 'info'), { href: `/filetransfer/s/${s.id}` });
@@ -762,6 +844,7 @@ async function loadList() {
     body.append(head, pills);
     // tarikh dan amaran padam sebaris (turun baris kalau tak muat)
     const meta = el('span', 'meta');
+    if (s.owner) meta.append(el('span', 'date', `\u{1F464} ${s.owner}`)); // master admin: siapa punya
     if (s.name) meta.append(el('span', 'date', fmtDate(s.created))); // tanpa nama, tajuk dah tunjuk tarikh
     const soon = endingSoon(s, s.count);
     if (soon) meta.append(el('span', 'expiry warn', `\u26A0 ${s.downloadedAt ? 'Downloaded' : 'Not downloaded'} \u00B7 deletes in ${timeLeft(s)}`));
@@ -880,7 +963,7 @@ async function loadSession(first) {
   if (r.status === 404) { clearInterval(poll); stopCam(); return show('ended'); }
   if (!r.ok) throw new TypeError('Server unavailable');
   const s = await r.json();
-  $('#startedAt').textContent = `Started ${fmtDate(s.created)}`;
+  $('#startedAt').textContent = `Started ${fmtDate(s.created)}${s.owner ? ` by ${s.owner}` : ''}`;
   $('#chip').textContent = s.downloadedAt ? 'Downloaded' : s.done ? 'Done' : 'In progress';
   $('#chip').classList.toggle('done', !!(s.done || s.downloadedAt));
   const soon = endingSoon(s, s.photos.length);
@@ -1053,7 +1136,7 @@ function inSerialRange(serial, q) {
 }
 function matches(r, q) {
   if (!q) return true;
-  return [r.serial, r.so, r.wo, r.model, r.customer, r.checker, r.remark].some((v) => (v || '').toLowerCase().includes(q)) || inSerialRange(r.serial, q);
+  return [r.serial, r.so, r.wo, r.model, r.customer, r.checker, r.remark, r.owner].some((v) => (v || '').toLowerCase().includes(q)) || inSerialRange(r.serial, q);
 }
 const el = (tag, className = '', textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 const statusTag = (r) => (r.status ? el('span', `tag ${r.status.replace('ON ', '')}`, r.status) : '');
@@ -1085,7 +1168,7 @@ function recordRow(r) {
   const describe = () => {
     title.replaceChildren([r.model || 'No model', r.serial].filter(Boolean).join(' · '), statusTag(r));
     line1.textContent = [r.customer, r.so && `SO ${r.so}`].filter(Boolean).join(' · ');
-    line2.textContent = [dayName(r.date), r.qty && `Qty ${r.qty}`, r.dept && `Dept ${r.dept}`, r.checker].filter(Boolean).join(' · ');
+    line2.textContent = [dayName(r.date), r.qty && `Qty ${r.qty}`, r.dept && `Dept ${r.dept}`, r.checker, r.owner && `\u{1F464} ${r.owner}`].filter(Boolean).join(' · ');
   };
   describe();
   body.append(title, line1, line2);
@@ -2010,7 +2093,7 @@ function keepFile(file) {
   if (file.key) return;
   file.key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   unkept.add(file);
-  file.saved = outbox.put({ key: file.key, sid, blob: file, thumb: file.thumb, name: file.name, type: file.type, lastModified: file.lastModified, attach: !!file.attach, added: Date.now() })
+  file.saved = outbox.put({ key: file.key, sid, uid: uid(), blob: file, thumb: file.thumb, name: file.name, type: file.type, lastModified: file.lastModified, attach: !!file.attach, added: Date.now() })
     .then(() => { unkept.delete(file); }, (e) => console.warn('not saved on phone', e));
 }
 function dropFile(file) {
@@ -2019,7 +2102,7 @@ function dropFile(file) {
 }
 // bila page dibuka semula: sambung upload yang tertinggal
 async function restoreOutbox() {
-  const items = (await outbox.all().catch(() => [])).filter((i) => i.sid === sid).sort((a, b) => a.added - b.added);
+  const items = (await outbox.all().catch(() => [])).filter((i) => i.sid === sid && (!i.uid || i.uid === uid())).sort((a, b) => a.added - b.added);
   for (const i of items) {
     const f = new File([i.blob], i.name, { type: i.type, lastModified: i.lastModified });
     failed.push(Object.assign(f, { key: i.key, saved: Promise.resolve(), attach: i.attach, thumb: i.thumb }));
@@ -2029,7 +2112,7 @@ async function restoreOutbox() {
 // di senarai session: tunjuk session yang masih ada fail menunggu
 async function showWaiting() {
   const counts = new Map();
-  for (const i of await outbox.all().catch(() => [])) counts.set(i.sid, (counts.get(i.sid) || 0) + 1);
+  for (const i of await outbox.all().catch(() => [])) if (!i.uid || i.uid === uid()) counts.set(i.sid, (counts.get(i.sid) || 0) + 1);
   $('#waitingBox').classList.toggle('hidden', !counts.size);
   $('#waitingBox').replaceChildren(...[...counts].map(([id, n]) => {
     const p = document.createElement('p');
@@ -2194,6 +2277,10 @@ const onRecords = /\/filetransfer\/records\/?$/.test(location.pathname);
   if (!sid) $('#sessions').innerHTML = '<p class="empty">Loading…</p>';
   show(sid ? 'session' : onRecords ? 'records' : 'list');
   try {
+    // siapa yang log masuk; tanpa line, terus guna apa yang ada dalam fon
+    const who = await fetch(API + '/me', { cache: 'no-store' }).catch(() => null);
+    if (who?.status === 401) return showLogin(await who.json().catch(() => ({})));
+    if (who?.ok) signedIn((await who.json()).user);
     if (onRecords) await loadRecords().catch((e) => { if (e.message === 'auth') throw e; $('#qcCount').textContent = e.message; });
     else if (!sid) {
       showWaiting();
