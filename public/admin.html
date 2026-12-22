@@ -27,7 +27,21 @@
   button, .btn { font: inherit; color: inherit; border: 0; background: var(--btn); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border-radius: 14px; font-weight: 600; }
   button:disabled { opacity: .45; }
   .primary { background: #0A6CFF; color: #fff; }
+  /* sama seperti butang balik di page lain */
+  .btn.back { gap: 6px; min-height: 40px; height: 40px; padding: 0 16px 0 12px; border: 1px solid rgba(255,255,255,.7); border-radius: 999px; color: var(--tint); font-weight: 500; box-shadow: 0 6px 18px rgba(20,40,70,.12); }
+  .dark .btn.back { border-color: rgba(255,255,255,.12); }
   .red { color: var(--danger); }
+  /* ---------- senarai user ---------- */
+  #users .item { grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; padding: 14px 0 4px; }
+  #users .item:first-child { border-top: 0; padding-top: 4px; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(10,108,255,.14); color: var(--tint); font-weight: 700; font-size: 15px; }
+  .avatar.boss { background: #0A6CFF; color: #fff; }
+  .who { display: grid; gap: 1px; align-content: center; min-width: 0; }
+  .badge { display: inline-block; vertical-align: 2px; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: rgba(10,108,255,.14); color: var(--tint); font-size: 11px; font-weight: 700; }
+  .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }
+  .acts button { min-height: 36px; padding: 4px 14px 4px 11px; gap: 6px; border-radius: 99px; font-size: 14px; border: 1px solid var(--line); }
+  .acts button.red { margin-left: auto; background: rgba(209,40,58,.1); border-color: transparent; }
+  @media (max-width: 480px) { .acts { grid-column: 1 / -1; } } /* telefon: tiga butang sebaris */
   input, select { display: block; width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--ink); padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 16px; margin-top: 14px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
   .item { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
@@ -35,30 +49,39 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .err { color: var(--danger); font-size: 14px; font-weight: 600; }
   a.link { color: var(--tint); }
+  dialog { width: calc(100% - 32px); max-width: 420px; padding: 20px; border: 0; border-radius: 24px; background: #F4F8FB; color: var(--ink); box-shadow: 0 24px 60px rgba(10,20,40,.35); }
+  dialog::backdrop { background: rgba(5,10,20,.45); }
+  .dark dialog { background: #1A2331; }
+  dialog form { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  dialog .err:empty { display: none; }
 </style>
 </head>
 <body>
 <main>
-  <a class="btn" href="/filetransfer">‹ Sessions</a>
+  <a class="btn back" href="/filetransfer/settings"><svg width="10" height="17" viewBox="0 0 14 22" aria-hidden="true"><path d="M12 2 2 11l10 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Settings</a>
   <h1>Users &amp; activity</h1>
   <p class="err" id="error" role="alert"></p>
 
   <div class="card">
     <h2>Users</h2>
     <div id="users"></div>
+    <button type="button" class="primary" id="addUser">+ Add user</button>
   </div>
 
-  <form class="card" id="userForm">
-    <h2 id="formTitle">Add user</h2>
-    <input id="uName" placeholder="Username" aria-label="Username" autocapitalize="none" spellcheck="false" autocomplete="off" required>
-    <input id="uFull" placeholder="Full name" aria-label="Full name" autocomplete="off" required>
-    <input id="uPass" type="password" placeholder="Password (8+ characters)" aria-label="Password" autocomplete="new-password" minlength="8">
-    <p class="err" id="formErr" role="alert"></p>
-    <div class="row">
-      <button class="primary" type="submit" id="formSave">Add user</button>
-      <button type="button" id="formCancel" hidden>Cancel</button>
-    </div>
-  </form>
+  <dialog id="userBox" aria-labelledby="formTitle">
+    <form id="userForm">
+      <h2 id="formTitle">Add user</h2>
+      <input id="uName" placeholder="Username" aria-label="Username" autocapitalize="none" spellcheck="false" autocomplete="off" required>
+      <input id="uFull" placeholder="Full name" aria-label="Full name" autocomplete="off" required>
+      <input id="uPass" type="password" aria-label="Password" autocomplete="new-password" minlength="8">
+      <input id="uPass2" type="password" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password">
+      <p class="err" id="formErr" role="alert"></p>
+      <div class="row">
+        <button class="primary" type="submit" id="formSave">Add user</button>
+        <button type="button" id="formCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="card">
     <h2>Activity</h2>
@@ -92,51 +115,71 @@ function edit(user) {
   $('#formErr').textContent = '';
   $('#formTitle').textContent = user ? `Edit ${user.username}` : 'Add user';
   $('#formSave').textContent = user ? 'Save' : 'Add user';
-  $('#formCancel').hidden = !user;
-  $('#uPass').required = !user;
+  $('#formSave').disabled = false;
+  $('#uPass').required = $('#uPass2').required = !user;
   $('#uPass').placeholder = user ? 'New password (leave empty to keep)' : 'Password (8+ characters)';
-  if (user) { $('#uName').value = user.username; $('#uFull').value = user.fullname; $('#userForm').scrollIntoView({ behavior: 'smooth' }); }
+  if (user) { $('#uName').value = user.username; $('#uFull').value = user.fullname; }
+  $('#userBox').showModal();
 }
-$('#formCancel').onclick = () => edit(null);
+$('#addUser').onclick = () => edit(null);
+$('#formCancel').onclick = () => $('#userBox').close();
 $('#userForm').onsubmit = async (e) => {
   e.preventDefault();
   $('#formErr').textContent = '';
+  if ($('#uPass').value !== $('#uPass2').value) return void ($('#formErr').textContent = "The two passwords don't match.");
   $('#formSave').disabled = true;
   const body = { username: $('#uName').value, fullname: $('#uFull').value, password: $('#uPass').value };
   try {
     await (editing ? api(`/users/${editing.id}`, 'PATCH', body) : api('/users', 'POST', body));
-    edit(null);
+    $('#userBox').close();
     await load();
   } catch (err) { $('#formErr').textContent = err.message; }
   $('#formSave').disabled = false;
 };
 
+const ICON = {
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  activity: 'M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8',
+  trash: 'M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+};
+function action(text, path, onclick, className = '') {
+  const b = el('button', className);
+  b.type = 'button';
+  b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  b.append(text);
+  b.onclick = onclick;
+  return b;
+}
+
 async function loadUsers() {
   const { users } = await api('/users');
   $('#users').replaceChildren(...users.map((u) => {
+    const boss = u.role === 'admin';
     const item = el('div', 'item');
-    item.append(
-      el('b', '', `${u.fullname}${u.role === 'admin' ? ' (master admin)' : ''}`),
-      el('span', 'sub', `${u.username} · ${plural(u.sessions, 'session')} · ${plural(u.records, 'record')} · ${u.lastActive ? `active ${when(u.lastActive)}` : 'never signed in'}`),
+    // huruf pertama dua perkataan nama
+    const initials = u.fullname.split(' ').slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase();
+    const avatar = el('span', boss ? 'avatar boss' : 'avatar', initials);
+    avatar.setAttribute('aria-hidden', 'true');
+    const name = el('b', '', u.fullname);
+    if (boss) name.append(el('span', 'badge', 'Master admin'));
+    const who = el('div', 'who');
+    who.append(
+      name,
+      el('span', 'sub', `@${u.username} · ${plural(u.sessions, 'session')} · ${plural(u.records, 'record')}`),
+      el('span', 'sub', u.lastActive ? `Active ${when(u.lastActive)}` : 'Never signed in'),
     );
-    const acts = el('div', 'row');
-    const change = el('button', '', 'Edit');
-    change.type = 'button';
-    change.onclick = () => edit(u);
-    const seen = el('button', '', 'Activity');
-    seen.type = 'button';
-    seen.onclick = () => { $('#who').value = u.id; loadLog().then(() => $('#who').scrollIntoView({ behavior: 'smooth' })).catch(fail); };
-    acts.append(change, seen);
-    if (u.role !== 'admin') {
-      const del = el('button', 'red', 'Delete');
-      del.type = 'button';
-      del.onclick = async () => {
+    const acts = el('div', 'acts');
+    acts.append(
+      action('Edit', ICON.edit, () => edit(u)),
+      action('Activity', ICON.activity, () => { $('#who').value = u.id; loadLog().then(() => $('#who').scrollIntoView({ behavior: 'smooth' })).catch(fail); }),
+    );
+    if (!boss) {
+      acts.append(action('Delete', ICON.trash, async () => {
         if (!confirm(`Delete the account "${u.username}"? They can no longer sign in. Their sessions and records stay, and only you can see them.`)) return;
-        try { await api(`/users/${u.id}`, 'DELETE'); if (editing?.id === u.id) edit(null); await load(); } catch (e) { fail(e); }
-      };
-      acts.append(del);
+        try { await api(`/users/${u.id}`, 'DELETE'); await load(); } catch (e) { fail(e); }
+      }, 'red'));
     }
-    item.append(acts);
+    item.append(avatar, who, acts);
     return item;
   }));
   const chosen = $('#who').value;

@@ -90,6 +90,10 @@ addEventListener('pageshow', applyTheme);
   #checkBtn { margin-top: 10px; }
   .large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; margin: 6px 4px 6px; }
   .subtitle { color: var(--ink-2); font-size: 15px; margin: 0 4px 16px; }
+  .set-link { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 38px; margin: 2px 0 10px; padding: 7px 12px 7px 14px; border-radius: 99px; border: 1px solid var(--edge); background: var(--glass-strong); box-shadow: 0 6px 16px rgba(20,40,70,.1); color: var(--tint); font-size: 14px; font-weight: 600; line-height: 1.3; text-decoration: none; }
+  .set-link svg { flex: none; }
+  .set-link svg:last-child { opacity: .55; }
+  .set-link:active { filter: brightness(.92); }
   .title-input { font-size: clamp(18px, 5.3vw, 24px); text-overflow: ellipsis; font-weight: 700; letter-spacing: -.01em; background: transparent; border: 0; border-bottom: 1.5px dashed rgba(11,18,32,.2); border-radius: 0; padding: 2px 30px 2px 4px; }
   .title-row { position: relative; margin-top: 14px; }
   .title-row button { position: absolute; right: 0; top: calc(50% - 13px); width: 26px; height: 26px; padding: 0; border-radius: 50%; background: none; color: var(--ink-2); }
@@ -110,8 +114,16 @@ addEventListener('pageshow', applyTheme);
   .storage .meter { margin-top: 7px; }
   .storage-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-size: 15px; color: var(--ink-2); }
   .storage-row strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .meter { height: 6px; border-radius: 99px; background: rgba(255,255,255,.55); margin-top: 12px; overflow: hidden; }
-  .meter span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #34C759, #5AC8FA); transition: width .35s ease; }
+  .meter { display: flex; gap: 2px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.55); margin-top: 12px; }
+  .meter > * { display: block; flex: 0 1 auto; position: relative; min-width: 12px; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .meter > :first-child { border-radius: 99px 0 0 99px; }
+  .meter > :last-child { border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
+  .meter > button { cursor: pointer; }
+  .meter > button::after { content: ''; position: absolute; inset: -9px 0; } /* senang disentuh */
+  .storage, #storage2 { position: relative; }
+  .tip { position: absolute; z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 10px; background: #0B1220; color: #fff; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.3); pointer-events: none; }
+  .tip i { width: 9px; height: 9px; border-radius: 99px; }
+  .tip b { font-variant-numeric: tabular-nums; }
 
   /* ---------- Senarai session ---------- */
   .section-head { margin: 22px 6px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); font-weight: 600; }
@@ -249,6 +261,11 @@ addEventListener('pageshow', applyTheme);
   .qc-note { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
   .qc-tools { display: grid; gap: 10px; padding: 14px; margin-bottom: 14px; }
   .qc-tools select { width: 100%; font: inherit; color: var(--ink); padding: 12px 14px; border-radius: 16px; border: 1px solid var(--edge); background: rgba(255,255,255,.7); -webkit-appearance: none; appearance: none; }
+  .view-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 16px; background: rgba(11,18,32,.08); }
+  .view-pick button { min-height: 40px; border: 0; border-radius: 12px; background: none; font: inherit; font-weight: 600; color: var(--ink-2); }
+  .view-pick button.on { background: #fff; color: var(--tint); box-shadow: 0 2px 8px rgba(20,40,70,.16); }
+  .dark .view-pick { background: rgba(255,255,255,.1); }
+  .dark .view-pick button.on { background: rgba(255,255,255,.16); }
   .qc-row { padding: 12px 18px; }
   .qc-row + .qc-row { border-top: 1px solid rgba(11,18,32,.08); }
   .qc-row > summary { display: flex; align-items: center; gap: 12px; }
@@ -267,12 +284,16 @@ addEventListener('pageshow', applyTheme);
   #list #downloadedBox .section-head { margin: 20px 6px 10px; } /* sama atas bawah, juga pada skrin lebar */
   /* PC: jadual macam sheet Excel, setiap sel boleh diubah */
   .qc-form input[type=checkbox] { width: 28px; height: 28px; min-height: 28px; padding: 0; -webkit-appearance: auto; appearance: auto; }
-  .qc-scroll { overflow-x: auto; background: #fff; border-radius: 12px; }
-  .qc-table { width: 100%; min-width: 1300px; table-layout: fixed; border-collapse: collapse; font: 13px Calibri, Carlito, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: #000; }
-  .qc-table th { background: #C65911; padding: 6px 4px; border: 1px solid #555; font-weight: 700; vertical-align: middle; }
-  .qc-table th.yellow { background: #FFC000; }
-  .qc-table th.plain { background: #e9ebef; }
-  .qc-table td { border: 1px solid #b9bec7; padding: 0; text-align: center; vertical-align: middle; background: #fff; overflow: hidden; }
+  .qc-scroll { --cell: #fff; --line: #C3CBD6; --hover: #FFF6EF; --pick: #FFEADA; overflow-x: auto; scrollbar-width: thin; background: var(--cell); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+  .qc-table { width: 100%; min-width: 1300px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .qc-table th { background: #C2570F; color: #fff; padding: 9px 6px; border: 0; border-right: 1px solid rgba(255,255,255,.45); border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; letter-spacing: .01em; vertical-align: middle; }
+  .qc-table th button { display: flex; flex-wrap: wrap; width: 100%; min-height: 24px; gap: 0 4px; padding: 0; border: 0; border-radius: 6px; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+  .qc-table th button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .qc-table th button span { font-size: 9px; }
+  .qc-table th input[type=checkbox] { accent-color: #fff; }
+  .qc-table td { height: 40px; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; text-align: center; vertical-align: middle; background: var(--cell); overflow: hidden; }
+  .qc-table th:last-child, .qc-table td:last-child { border-right: 0; }
+  .qc-table tr:hover td { background: var(--hover); }
   .qc-table input:not([type=checkbox]), .qc-table select { display: block; width: 100%; min-width: 0; height: 30px; padding: 2px 6px; font: inherit; color: inherit; border: 0; border-radius: 0; background: transparent; outline: none; text-overflow: ellipsis; }
   .qc-table select { -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; }
   .qc-table input[type=checkbox] { width: 16px; height: 16px; margin: 0; vertical-align: middle; cursor: pointer; }
@@ -280,19 +301,23 @@ addEventListener('pageshow', applyTheme);
   .qc-table .center input { text-align: center; }
   .qc-table td:focus-within { box-shadow: inset 0 0 0 2px var(--tint); }
   .qc-table td.err { box-shadow: inset 0 0 0 2px var(--danger); }
-  .qc-table tr.picked td { background: #eaf2ff; }
+  .qc-table tr.picked td { background: var(--pick); }
   .qc-table .more { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; }
-  .qc-table .more button { width: 30px; height: 28px; padding: 0; background: none; font-size: 18px; line-height: 1; color: var(--ink-2); }
+  .qc-table .more button { min-height: 24px; height: 24px; padding: 0 12px; border: 1px solid rgba(10,108,255,.35); border-radius: 99px; background: rgba(10,108,255,.08); font: 600 12px/1 "Segoe UI", sans-serif; color: var(--tint); }
   .qc-table .more .tag { margin: 0; padding: 0 6px; font-size: 11px; }
   .qc-batch { position: sticky; bottom: 10px; z-index: 4; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; padding: 10px 12px; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(20,40,70,.2); }
   .qc-batch b { align-self: center; }
   .qc-batch label { display: grid; gap: 2px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
   .qc-batch input { width: 110px; min-height: 36px; padding: 6px 10px; font: inherit; border: 1px solid rgba(11,18,32,.2); border-radius: 10px; }
   .qc-batch button { width: auto; min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
-  .qc-panel { margin-top: 12px; padding: 4px 16px 16px; background: rgba(255,255,255,.85); border-radius: 12px; }
-  .qc-panel h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 16px; }
+  .recbox { width: calc(100% - 24px); max-width: 960px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 22px; background: #F4F8FB; color: var(--ink); box-shadow: 0 24px 60px rgba(10,20,40,.35); }
+  .recbox::backdrop { background: rgba(5,10,20,.55); }
+  .recbox-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; background: inherit; border-bottom: 1px solid rgba(11,18,32,.1); }
+  .recbox-head h2 { min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
+  #recBody { padding: 0 16px 16px; }
   @media (min-width: 900px) {
     .qc-tools { grid-template-columns: minmax(0, 1fr) 220px 220px; align-items: center; }
+    .view-pick { display: none; }
     #records .qc-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main:has(> #records:not(.hidden)) { max-width: 1600px; }
   }
@@ -322,9 +347,6 @@ addEventListener('pageshow', applyTheme);
   .card-center h1 { font-size: 24px; }
   .card-center p { color: var(--ink-2); font-size: 15px; }
   .card-center h2 { font-size: 16px; margin: 6px 0 0; text-align: left; }
-  .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 6px; margin: 0 0 12px; font-size: 14px; }
-  .account b { margin-right: auto; padding-left: 4px; overflow-wrap: anywhere; }
-  .account .text-btn { font-size: 14px; text-decoration: none; }
   #loginErr { color: var(--danger); }
   .lb { touch-action: pinch-zoom; position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(8,12,24,.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
   .lb img { max-width: 92vw; max-height: 80vh; object-fit: contain; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
@@ -405,15 +427,17 @@ addEventListener('pageshow', applyTheme);
   .dark .tile .get { background: rgba(13,19,28,.82); }
   .dark .qc-form input, .dark .qc-form textarea, .dark .qc-form select { background-color: rgba(255,255,255,.09); }
   .dark .qc-form select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23EEF2F8' stroke-width='2'/%3E%3C/svg%3E"); }
-  .dark .qc-panel { background: rgba(255,255,255,.08); }
+  .dark .recbox { background: #1A2331; }
+  .dark .recbox-head { border-bottom-color: rgba(255,255,255,.1); }
   .dark .tb-primary { background: #EEF2F8; color: #0B1220; }
   .dark .bulk { background: rgba(26,35,49,.94); }
   .dark .bulk button:not(#dlSel):not(#delSel) { background: rgba(255,255,255,.1); }
   .dark .toast { background: rgba(32,43,60,.96); }
   .dark .toolbar { background: rgba(26,35,49,.92); }
   /* jadual Excel kekal putih, jadi guna semula warna cerah di dalamnya */
-  .dark .qc-scroll, .dark .qc-batch { color-scheme: light; --ink: #0B1220; --ink-2: rgba(11,18,32,.62); --tint: #0A6CFF; --edge: rgba(11,18,32,.2); --ok: #148A55; --danger: #D1283A; color: var(--ink); }
-  .dark .qc-batch .btn-soft { background: #E8EEF6; }
+  .dark .qc-scroll { color-scheme: dark; --cell: #151D29; --line: #3A465A; --hover: #1D2635; --pick: #3A2A1F; }
+  .dark .qc-batch { color-scheme: dark; background: #1A2331; }
+  .dark .qc-batch input { background: #0F1722; border-color: rgba(255,255,255,.14); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -450,12 +474,6 @@ addEventListener('pageshow', applyTheme);
   <!-- Senarai semua session -->
   <section id="list" class="hidden">
     <div class="list-head">
-      <div class="account">
-        <b id="whoami"></b>
-        <a class="text-btn hidden" id="adminLink" href="/filetransfer/admin">Users &amp; activity</a>
-        <button class="text-btn" id="passBtn" type="button">Password</button>
-        <button class="text-btn" id="logoutBtn" type="button">Sign out</button>
-      </div>
       <div class="navbar">
         <h1 class="large-title">SnapOrder</h1>
         <a class="btn glass-pill gear" id="settingsBtn" href="/filetransfer/settings" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
@@ -596,14 +614,24 @@ addEventListener('pageshow', applyTheme);
       <a class="back glass-pill" href="/filetransfer"><svg width="10" height="17" viewBox="0 0 14 22" aria-hidden="true"><path d="M12 2 2 11l10 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg> Sessions</a>
     </div>
     <h1 class="large-title">Check Records</h1>
-    <a class="text-btn" href="/filetransfer/settings">Settings: names, departments, checklists</a>
+    <a class="set-link" href="/filetransfer/settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Names, departments &amp; checklists</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
     <p class="subtitle" id="qcCount">Loading…</p>
     <div class="glass qc-tools">
       <input class="field" id="qcSearch" type="search" placeholder="Search serial, S/O, model, customer" aria-label="Search records" autocomplete="off">
       <select id="qcMonth" aria-label="Month"><option value="">All months</option></select>
       <button class="btn-primary" id="qcExport">Export Excel</button>
     </div>
+    <!-- telefon: pilih senarai atau jadual macam Excel (PC sentiasa jadual) -->
+    <div class="view-pick" id="qcView" role="group" aria-label="View">
+      <button type="button" data-view="list">List</button>
+      <button type="button" data-view="table">Excel</button>
+    </div>
     <div class="glass group" id="qcList"></div>
+    <!-- butiran penuh satu rekod, dibuka dengan butang Edit dalam jadual -->
+    <dialog class="recbox" id="recBox" aria-labelledby="recTitle">
+      <div class="recbox-head"><h2 id="recTitle"></h2><button type="button" class="text-btn" id="recClose">Close</button></div>
+      <div id="recBody"></div>
+    </dialog>
   </section>
 
   <dialog class="sharebox" id="shareBox" aria-labelledby="shareTitle">
@@ -617,17 +645,6 @@ addEventListener('pageshow', applyTheme);
       <button class="text-btn stop" id="shareStop">Stop sharing</button>
       <button class="text-btn" id="shareClose">Close</button>
     </div>
-  </dialog>
-
-  <dialog class="sharebox" id="passBox" aria-labelledby="passTitle">
-    <form id="passForm">
-      <h2 id="passTitle">Change password</h2>
-      <input type="password" id="passOld" placeholder="Current password" aria-label="Current password" autocomplete="current-password" required>
-      <input type="password" id="passNew" placeholder="New password (8+ characters)" aria-label="New password" autocomplete="new-password" minlength="8" required>
-      <p id="passErr" role="alert"></p>
-      <button class="btn-primary" type="submit">Save</button>
-      <div class="foot"><button class="text-btn" id="passClose" type="button">Close</button></div>
-    </form>
   </dialog>
 
   <!-- Tamat -->
@@ -716,12 +733,44 @@ async function api(path, opts) {
   if (r.status === 401) { clearInterval(poll); stopCam(); showLogin(await r.json().catch(() => ({}))); throw new Error('auth'); }
   return r;
 }
+// satu warna setiap pengguna (ikut id, jadi kekal sama walaupun saiz berubah)
+const OWNER_COLORS = ['#8E8E93', '#0A84FF', '#34C759', '#FF9F0A', '#BF5AF2', '#FF453A', '#64D2FF', '#FFD60A', '#FF375F', '#5E5CE6'];
+const hideTips = () => document.querySelectorAll('.tip').forEach((t) => t.classList.add('hidden'));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.meter button')) hideTips(); });
 function renderStorage(el, st) {
   // guna / jumlah ruang untuk gambar (gambar sedia ada + ruang disk kosong)
   const total = st.app + st.diskFree;
-  const pct = Math.min(100, (st.app / total) * 100);
   el.innerHTML = `<div class="storage-row"><span>Storage used</span><strong>${fmt(st.app)} / ${fmt(total)}</strong></div>`
-    + `<div class="meter"><span style="width:${st.app ? Math.max(pct, 1) : 0}%"></span></div>`;
+    + '<div class="meter"></div><div class="tip hidden" role="tooltip"></div>';
+  const meter = el.querySelector('.meter'), tip = el.querySelector('.tip');
+  for (const part of st.parts) {
+    // nama hanya dihantar kepada master admin, jadi hanya dia dapat tooltip
+    const seg = document.createElement(part.name ? 'button' : 'span');
+    const color = OWNER_COLORS[part.color % OWNER_COLORS.length];
+    seg.style.width = `${(part.size / total) * 100}%`;
+    seg.style.background = color;
+    if (part.name) {
+      seg.type = 'button';
+      seg.setAttribute('aria-label', `${part.name}: ${fmt(part.size)}`);
+      const showTip = () => {
+        hideTips();
+        const dot = document.createElement('i'), name = document.createElement('span'), size = document.createElement('b');
+        dot.style.background = color;
+        name.textContent = part.name;
+        size.textContent = fmt(part.size);
+        tip.replaceChildren(dot, name, size);
+        tip.classList.remove('hidden');
+        // atas segmen, tanpa terkeluar dari kad
+        const half = tip.offsetWidth / 2, middle = seg.offsetLeft + seg.offsetWidth / 2;
+        tip.style.left = `${Math.max(half, Math.min(el.clientWidth - half, middle))}px`;
+        tip.style.top = `${meter.offsetTop - tip.offsetHeight - 6}px`;
+      };
+      seg.onpointerenter = seg.onfocus = seg.onclick = showTip;
+      seg.onpointerleave = (e) => { if (e.pointerType === 'mouse') hideTips(); };
+      seg.onblur = hideTips;
+    }
+    meter.append(seg);
+  }
 }
 let toastTimer = null;
 function toast(msg) {
@@ -745,8 +794,6 @@ function signedIn(user) {
   me = user;
   if (stored('ft_uid') && stored('ft_uid') !== String(user.id)) keep('ft_checker', ''); // pengguna lain di fon yang sama
   keep('ft_uid', String(user.id));
-  $('#whoami').textContent = user.fullname;
-  $('#adminLink').classList.toggle('hidden', user.role !== 'admin');
 }
 const postJson = (path, body) => fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 async function submit(path, body, box) {
@@ -768,21 +815,6 @@ $('#setupForm').onsubmit = (e) => {
     admin: { username: $('#adminName').value, password: $('#adminPass').value },
     user: { username: $('#firstName').value, fullname: $('#firstFull').value, password: $('#firstPass').value },
   }, $('#setupErr'));
-};
-$('#logoutBtn').onclick = async () => {
-  try { await postJson('/logout'); location.reload(); } catch { toast('No connection.'); }
-};
-$('#passBtn').onclick = () => { $('#passForm').reset(); $('#passErr').textContent = ''; $('#passBox').showModal(); };
-$('#passClose').onclick = () => $('#passBox').close();
-$('#passForm').onsubmit = async (e) => {
-  e.preventDefault();
-  $('#passErr').textContent = '';
-  try {
-    const r = await postJson('/password', { current: $('#passOld').value, password: $('#passNew').value });
-    if (!r.ok) return void ($('#passErr').textContent = (await r.json().catch(() => ({}))).error || 'Could not change the password.');
-    $('#passBox').close();
-    toast('Password changed');
-  } catch { $('#passErr').textContent = 'No connection.'; }
 };
 
 // ---------- Senarai ----------
@@ -809,7 +841,7 @@ const endingSoon = (s, count) => count > 0 && s.expiresAt - Date.now() <= WARN_M
 async function loadList() {
   const j = await (await api('/sessions')).json();
   // jam berbaki turut dibandingkan supaya amaran muncul walaupun data tak berubah
-  const now = JSON.stringify([j.sessions, j.sessions.map((s) => [hoursLeft(s), endingSoon(s, s.count)]), fmt(j.storage.app), fmt(j.storage.app + j.storage.diskFree)]);
+  const now = JSON.stringify([j.sessions, j.sessions.map((s) => [hoursLeft(s), endingSoon(s, s.count)]), fmt(j.storage.app), fmt(j.storage.app + j.storage.diskFree), j.storage.parts.map((p) => [p.color, p.name, fmt(p.size)])]);
   if (now === listSig) return;
   listSig = now;
   renderStorage($('#storage'), j.storage);
@@ -1193,7 +1225,7 @@ const TABLE_COLS = [['date', 'Date Checked', 88, '', 'date'], ['model', 'Model',
 const TIME_KEYS = ['received', 'start', 'finish'];
 const wideScreen = matchMedia('(min-width: 900px)');
 const selectedRows = new Set();
-let tableList = [], tableBox = null, batchBar = null, panelBox = null, panel = null, saveChain = Promise.resolve();
+let tableList = [], tableBox = null, batchBar = null, panel = null, saveChain = Promise.resolve();
 
 const dateCell = (d) => (d ? d.split('-').reverse().join('.') : '');
 const timeCell = (t) => {
@@ -1304,13 +1336,44 @@ function tableCell(r, group, [key, label, , align = '', type = 'text']) {
 function moreCell(r) {
   const td = el('td');
   const box = el('div', 'more');
-  const more = el('button', '', '⋯');
+  const more = el('button', '', 'Edit');
   more.title = 'Remark, checklist, report, photos, delete';
-  more.setAttribute('aria-label', 'More');
+  more.setAttribute('aria-label', `Edit ${[r.model, r.serial].filter(Boolean).join(' ') || 'record'}`);
   more.onclick = () => openPanel(r);
   box.append(statusTag(r), more);
   td.append(box);
   return td;
+}
+
+// tekan header: menaik -> menurun -> balik susunan asal (macam Excel: lama di atas)
+let tableSort = null; // { key, dir: 1 | -1 }
+function sortedRows() {
+  if (!tableSort) return tableList;
+  const { key, dir } = tableSort, tick = TABLE_COLS.find((c) => c[0] === key)[4] === 'tick';
+  return [...tableList].sort((a, b) => {
+    const x = a[key] || '', y = b[key] || '';
+    if (!tick && (!x || !y)) return x ? -1 : y ? 1 : 0; // sel kosong sentiasa di bawah
+    return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+  });
+}
+function sortHeader([key, label]) {
+  const dir = tableSort?.key === key ? tableSort.dir : 0;
+  const th = el('th');
+  const b = el('button', '', label);
+  b.type = 'button';
+  b.title = `Sort by ${label}`;
+  b.dataset.sort = key;
+  if (dir) {
+    th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+    b.append(el('span', '', dir > 0 ? '\u25B2' : '\u25BC'));
+  }
+  b.onclick = () => {
+    tableSort = !dir ? { key, dir: 1 } : dir > 0 ? { key, dir: -1 } : null;
+    redrawTable();
+    tableBox.querySelector(`[data-sort="${key}"]`)?.focus({ preventScroll: true });
+  };
+  th.append(b);
+  return th;
 }
 
 function buildTable() {
@@ -1323,11 +1386,11 @@ function buildTable() {
   all.checked = tableList.length > 0 && tableList.every((r) => selectedRows.has(r.id));
   all.onchange = () => { tableList.forEach((r) => (all.checked ? selectedRows.add(r.id) : selectedRows.delete(r.id))); redrawTable(); drawBatch(); };
   const head = el('tr');
-  const first = el('th', 'plain');
+  const first = el('th');
   first.append(all);
-  head.append(first, ...TABLE_COLS.map(([key, label]) => el('th', key === 'pic' || key === 'checklist' ? 'yellow' : '', label)), el('th', 'plain'));
+  head.append(first, ...TABLE_COLS.map(sortHeader), el('th'));
   table.append(cols, head);
-  for (const group of timeGroups(tableList)) {
+  for (const group of timeGroups(sortedRows())) {
     group.forEach((r, i) => {
       const row = el('tr', selectedRows.has(r.id) ? 'picked' : '');
       const pick = el('input');
@@ -1397,44 +1460,62 @@ function drawBatch() {
   batchBar.replaceChildren(el('b', '', `${plural(picked.length, 'row')} selected`), ...inputs.map((x) => x.wrap), apply, clear);
 }
 
-// butiran penuh satu rekod (remark, checked by, checklist, report, gambar, padam) di bawah jadual
-function openPanel(r) {
+// butiran penuh satu rekod (remark, checked by, checklist, report, gambar, padam) dalam popup
+const recBox = $('#recBox');
+function closePanel() {
   panel?.save();
+  panel = null;
+  if (recBox.open) recBox.close();
+  $('#recBody').replaceChildren();
+}
+function openPanel(r) {
+  closePanel();
   const editor = recordEditor(r, () => { sortRecords(); redrawTable(); });
   panel = { record: r, save: editor.save, fill: editor.fill };
-  const head = el('h2', '', [r.model || 'No model', r.serial, r.so && `SO ${r.so}`].filter(Boolean).join(' · '));
-  const close = el('button', 'text-btn', 'Close');
-  close.onclick = () => { panel.save(); panel = null; panelBox.replaceChildren(); panelBox.classList.add('hidden'); };
-  head.append(close);
-  panelBox.replaceChildren(head, ...editor.nodes);
-  panelBox.classList.remove('hidden');
-  panelBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('#recTitle').textContent = [r.model || 'No model', r.serial, r.so && `SO ${r.so}`].filter(Boolean).join(' · ');
+  $('#recBody').replaceChildren(...editor.nodes);
+  recBox.showModal();
+  recBox.scrollTop = 0;
 }
+$('#recClose').onclick = closePanel;
+recBox.addEventListener('close', () => { if (!recBox.open) closePanel(); }); // Esc
+// klik di luar popup menutupnya (bukan kalau tarik teks dari dalam ke luar)
+let pressedOutside = false;
+recBox.onpointerdown = (e) => { pressedOutside = e.target === recBox; };
+recBox.onclick = (e) => { if (pressedOutside && e.target === recBox) closePanel(); };
 
 function recordTable(list) {
   tableList = [...list].reverse(); // macam Excel: lama di atas, baru di bawah
   for (const id of selectedRows) if (!tableList.some((r) => r.id === id)) selectedRows.delete(id);
   batchBar = el('div', 'qc-batch hidden');
   tableBox = el('div', 'qc-scroll');
-  panelBox = el('div', 'qc-panel hidden');
   tableBox.append(buildTable());
   drawBatch();
-  return [tableBox, batchBar, panelBox]; // bar di bawah supaya baris tak teralih bila ditanda
+  return [tableBox, batchBar]; // bar di bawah supaya baris tak teralih bila ditanda
 }
 wideScreen.addEventListener('change', () => { if (onRecords) renderRecords(); });
+// PC sentiasa jadual; telefon ikut pilihan terakhir
+const tableView = () => wideScreen.matches || stored('ft_records_view') === 'table';
+for (const b of $('#qcView').children) b.onclick = () => { keep('ft_records_view', b.dataset.view); renderRecords(); };
 function renderRecords() {
   const q = $('#qcSearch').value.trim().toLowerCase(), month = $('#qcMonth').value;
   const list = allRecords.filter((r) => (!month || r.date.startsWith(month)) && matches(r, q));
   const units = list.reduce((a, r) => a + (/^\d+$/.test(r.qty) ? Number(r.qty) : 0), 0);
   $('#qcCount').textContent = `${plural(list.length, 'record')} · ${plural(units, 'unit')}`;
   const shown = list.slice(0, SHOW_MAX);
-  panel?.save();
-  panel = null;
-  const nodes = wideScreen.matches ? (shown.length ? recordTable(shown) : []) : shown.map(recordRow);
+  closePanel();
+  const table = tableView();
+  for (const b of $('#qcView').children) {
+    const on = (b.dataset.view === 'table') === table;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  }
+  // jadual kosong pun tunjuk tajuk lajur
+  const nodes = table ? recordTable(shown) : shown.map(recordRow);
   if (list.length > SHOW_MAX) nodes.push(Object.assign(document.createElement('p'), { className: 'empty', textContent: `Showing the latest ${SHOW_MAX}. Search or pick a month to see others.` }));
   if (!list.length) nodes.push(Object.assign(document.createElement('p'), { className: 'empty', textContent: allRecords.length ? 'Nothing found.' : 'No records yet. A record is made when you name a session or snap its first photo.' }));
-  $('#qcList').classList.toggle('glass', !wideScreen.matches);
-  $('#qcList').classList.toggle('group', !wideScreen.matches);
+  $('#qcList').classList.toggle('glass', !table);
+  $('#qcList').classList.toggle('group', !table);
   $('#qcList').replaceChildren(...nodes);
 }
 async function loadRecords() {

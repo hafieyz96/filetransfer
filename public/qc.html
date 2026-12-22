@@ -47,6 +47,46 @@ addEventListener('pageshow', applyTheme);
   textarea { resize: vertical; }
   input:focus, select:focus, textarea:focus { border-color: var(--tint); }
   input[type=file] { display: none; }
+  dialog { width: calc(100% - 32px); max-width: 420px; padding: 20px; border: 0; border-radius: 24px; background: #F4F8FB; color: var(--ink); box-shadow: 0 24px 60px rgba(10,20,40,.35); }
+  dialog::backdrop { background: rgba(5,10,20,.45); }
+  .dark dialog { background: #1A2331; }
+  dialog form { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  dialog .err:empty { display: none; }
+  .card .state:empty { display: none; }
+  /* ---------- kad Account ---------- */
+  .profile { display: flex; align-items: center; gap: 12px; }
+  .avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #0A6CFF; color: #fff; font-weight: 700; }
+  .profile b { display: block; overflow-wrap: anywhere; }
+  .profile span.user { display: block; color: var(--ink-2); font-size: 14px; }
+  .badge { display: inline-block; vertical-align: 2px; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: rgba(10,108,255,.14); color: var(--tint); font-size: 11px; font-weight: 700; }
+  .menu { display: grid; }
+  .menu > * { justify-content: flex-start; gap: 12px; min-height: 52px; padding: 0 2px; border-top: 1px solid var(--line); border-radius: 0; background: none; font-weight: 500; }
+  .menu > * > svg { flex: none; }
+  .menu > * > .chevron { margin-left: auto; opacity: .35; }
+  /* pilihan tema: satu jalur, yang dipilih timbul */
+  .segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--line); }
+  .segment button { min-height: 40px; padding: 6px 8px; border-radius: 12px; background: none; color: var(--ink-2); }
+  .segment button.on { background: var(--field); color: var(--tint); box-shadow: 0 2px 8px rgba(20,40,70,.16); }
+  .dark .segment button.on { background: rgba(255,255,255,.16); }
+  /* ---------- senarai yang boleh tambah dan buang (Settings) ---------- */
+  .group { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  .group + .group { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+  .group > b { font-size: 13px; color: var(--ink-2); }
+  .templates, .template { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  .template + .template { border-top: 2px solid var(--line); padding-top: 14px; margin-top: 4px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tags:empty { display: none; }
+  .tagchip { display: inline-flex; align-items: center; gap: 2px; min-height: 40px; padding: 2px 2px 2px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--field); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+  button.mini { flex: none; width: 36px; min-height: 36px; padding: 0; border-radius: 99px; background: none; color: var(--ink-2); }
+  .adder { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+  .adder button { padding: 0; background: #0A6CFF; color: #fff; }
+  .entry { display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px 36px; gap: 4px; align-items: center; }
+  .entry textarea { resize: none; overflow: hidden; } /* turun baris sendiri kalau item panjang */
+  .entry .num { font-size: 13px; color: var(--ink-2); text-align: right; padding-right: 4px; }
+  .entry.head { grid-template-columns: minmax(0, 1fr) 36px; margin-top: 6px; }
+  .entry.head input { font-weight: 700; background: rgba(10,108,255,.1); }
+  button.add-line { justify-self: start; min-height: 36px; margin-left: 26px; padding: 4px 8px; background: none; color: var(--tint); font-size: 14px; }
+  button.add-head { min-height: 40px; font-size: 14px; }
   label { display: grid; gap: 3px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
   .card { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px; margin-top: 14px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
   .card h2 { margin: 0; }
@@ -234,27 +274,163 @@ async function showDashboard() {
 }
 
 // ================= Settings =================
+const lineIcon = (path) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+const ICON_X = 'M6 6l12 12M18 6 6 18', ICON_UP = 'M12 19V5M6 11l6-6 6 6', ICON_PLUS = 'M12 5v14M5 12h14';
+function iconButton(label, path, onclick, className = 'mini') {
+  const b = button('', onclick, className);
+  b.innerHTML = lineIcon(path);
+  b.ariaLabel = b.title = label;
+  return b;
+}
+const onEnter = (input, run) => { input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(); } }; };
+
+// nama pendek (checker, department): satu chip setiap satu, tambah dengan +
+function tagList(title, values, placeholder, max, limit, touch) {
+  const names = [...values];
+  const tags = h('div', { className: 'tags' });
+  const input = h('input', { placeholder, ariaLabel: placeholder, maxLength: max, autocomplete: 'off', oninput: touch });
+  const draw = () => tags.replaceChildren(...names.map((name, i) => h('span', { className: 'tagchip' }, name,
+    iconButton(`Remove ${name}`, ICON_X, () => { names.splice(i, 1); draw(); touch(); }))));
+  const add = () => {
+    const name = input.value.trim();
+    if (!name || names.length >= limit) return;
+    if (!names.includes(name)) { names.push(name); draw(); touch(); }
+    input.value = '';
+  };
+  onEnter(input, add);
+  draw();
+  return {
+    el: h('div', { className: 'group' }, h('b', { textContent: title }), tags,
+      h('div', { className: 'adder' }, input, iconButton(placeholder, ICON_PLUS, () => { add(); input.focus(); }, ''))),
+    get: () => { add(); return names; }, // yang ditaip tapi belum ditekan + pun disimpan
+  };
+}
+
+const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight + 2}px`; };
+
+// item checklist: disimpan sebagai teks yang sama ("# Tajuk" dan satu item sebaris)
+function itemEditor(text, touch) {
+  const groups = [{ title: null, items: [] }]; // yang pertama: item sebelum sebarang tajuk
+  for (const raw of text.split('\n')) {
+    const l = raw.trim();
+    if (l.startsWith('#')) groups.push({ title: l.replace(/^#+\s*/, ''), items: [] });
+    else if (l) groups.at(-1).items.push(l);
+  }
+  const box = h('div', { className: 'group' });
+  function draw(focusGroup, focusIndex) {
+    let number = 0, focus = null;
+    const nodes = [h('b', { textContent: 'Items' })];
+    groups.forEach((group, g) => {
+      const add = (at) => { group.items.splice(at, 0, ''); touch(); draw(g, at); };
+      if (group.title !== null) {
+        const title = h('input', { value: group.title, maxLength: 80, placeholder: 'Heading', ariaLabel: 'Heading', oninput: () => { group.title = title.value; touch(); } });
+        onEnter(title, () => add(0));
+        if (focusGroup === g && focusIndex === -1) focus = title;
+        // buang tajuk sahaja: item di bawahnya naik ke kumpulan sebelumnya
+        nodes.push(h('div', { className: 'entry head' }, title, iconButton('Remove heading', ICON_X, () => { groups[g - 1].items.push(...group.items); groups.splice(g, 1); touch(); draw(); })));
+      }
+      group.items.forEach((value, i) => {
+        const n = ++number;
+        const input = h('textarea', { rows: 1, value, maxLength: 200, placeholder: 'What to check', ariaLabel: `Item ${n}`,
+          oninput: () => { input.value = input.value.replace(/[\r\n]+/g, ' '); group.items[i] = input.value; grow(input); touch(); } });
+        onEnter(input, () => add(i + 1));
+        if (focusGroup === g && focusIndex === i) focus = input;
+        const up = iconButton(`Move item ${n} up`, ICON_UP, () => {
+          const [moved] = group.items.splice(i, 1); // ambil nilai terkini, mungkin baru ditaip
+          if (i > 0) group.items.splice(i - 1, 0, moved); else groups[g - 1].items.push(moved); // seberang tajuk
+          touch(); draw();
+        });
+        up.disabled = g === 0 && i === 0;
+        nodes.push(h('div', { className: 'entry' }, h('span', { className: 'num', textContent: n }), input, up,
+          iconButton(`Remove item ${n}`, ICON_X, () => { group.items.splice(i, 1); touch(); draw(); })));
+      });
+      if (group.title !== null || group.items.length || groups.length === 1) nodes.push(button('+ Add item', () => add(group.items.length), 'add-line'));
+    });
+    nodes.push(button('+ Add heading', () => { groups.push({ title: '', items: [] }); touch(); draw(groups.length - 1, -1); }, 'add-head'));
+    box.replaceChildren(...nodes);
+    focus?.focus();
+    // tinggi ikut teks; selepas dilukis, baru saiz sebenar diketahui
+    requestAnimationFrame(() => box.querySelectorAll('textarea').forEach(grow));
+  }
+  draw();
+  return {
+    el: box,
+    get: () => groups.flatMap((g) => [...(g.title === null ? [] : [`# ${g.title.trim()}`]),
+      ...g.items.map((i) => i.trim().replace(/^#+\s*/, '')).filter(Boolean)]).join('\n'),
+  };
+}
+
+// akaun yang sedang log masuk: urus user (master admin), tukar password, sign out
+function accountCard(user, leaving) {
+  const message = h('p', { className: 'state', role: 'status' });
+  const current = h('input', { type: 'password', placeholder: 'Current password', ariaLabel: 'Current password', autocomplete: 'current-password', required: true });
+  const next = h('input', { type: 'password', placeholder: 'New password (8+ characters)', ariaLabel: 'New password', autocomplete: 'new-password', minLength: 8, required: true });
+  const again = h('input', { type: 'password', placeholder: 'Confirm new password', ariaLabel: 'Confirm new password', autocomplete: 'new-password', required: true });
+  const error = h('p', { className: 'err', role: 'alert' });
+  const form = h('form', {}, h('h2', { textContent: 'Change password' }), current, next, again, error,
+    h('div', { className: 'row' }, h('button', { type: 'submit', textContent: 'Save password', className: 'primary' }), button('Cancel', () => popup.close())));
+  const popup = h('dialog', { ariaLabel: 'Change password' }, form);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    error.textContent = '';
+    if (next.value !== again.value) return void (error.textContent = "The two new passwords don't match.");
+    try {
+      await api('/password', sendJson('POST', { current: current.value, password: next.value }));
+      popup.close();
+      message.textContent = 'Password changed ✓';
+    } catch (err) { error.textContent = err.message; }
+  };
+  const signOut = async () => {
+    if (!leaving()) return;
+    try { await api('/logout', { method: 'POST' }); location.href = '/filetransfer'; }
+    catch { message.textContent = 'Could not sign out. Check your connection.'; }
+  };
+  // baris menu: ikon di kiri, anak panah kalau ia buka sesuatu
+  const icon = (path, className = '', size = 20) => `<svg class="${className}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const row = (el, path, opens = true) => {
+    const text = el.textContent;
+    el.innerHTML = icon(path);
+    el.append(text);
+    if (opens) el.insertAdjacentHTML('beforeend', icon('m9 5 7 7-7 7', 'chevron', 16));
+    return el;
+  };
+  const boss = user.role === 'admin';
+  const name = h('b', { textContent: user.fullname }, boss && h('span', { className: 'badge', textContent: 'Master admin' }));
+  const initials = user.fullname.split(' ').slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase();
+  return h('div', { className: 'card' },
+    h('h2', { textContent: 'Account' }),
+    h('div', { className: 'profile' },
+      h('span', { className: 'avatar', textContent: initials, ariaHidden: 'true' }),
+      h('div', {}, name, h('span', { className: 'user', textContent: `@${user.username}` }))),
+    h('div', { className: 'menu' },
+      boss && row(link('Users & activity', '/filetransfer/admin'), 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14.5a7 7 0 0 1 4 6.5'),
+      row(button('Change password', () => { form.reset(); error.textContent = message.textContent = ''; popup.showModal(); }), 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4'),
+      row(button('Sign out', signOut, 'red'), 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10', false)),
+    popup,
+    message);
+}
+
 async function showSettings() {
   document.title = 'Settings - SnapOrder';
-  const s = await api('/settings');
+  const [s, { user }] = await Promise.all([api('/settings'), api('/me')]);
   let dirty = false;
   const touch = () => { dirty = true; state.textContent = 'Not saved yet'; };
   const state = h('p', { className: 'state' });
   const field = (label, el) => h('label', {}, label, el);
   const company = h('input', { value: s.company, maxLength: 120, oninput: touch });
-  const checkers = h('textarea', { rows: 6, value: s.checkers.join('\n'), oninput: touch });
-  const departments = h('textarea', { rows: 4, value: s.departments.join('\n'), oninput: touch });
-  const box = h('div');
+  const checkers = tagList('Checker names', s.checkers, 'Add a name', 40, 100, touch);
+  const departments = tagList('Departments', s.departments, 'Add a department', 40, 50, touch);
+  const box = h('div', { className: 'templates' });
   const templates = [];
   const addTemplate = (t) => {
     const name = h('input', { value: t.name, maxLength: 80, oninput: touch });
     const models = h('input', { value: t.models, maxLength: 300, placeholder: 'e.g. EC1001, CA10 (empty = any model)', oninput: touch });
     const form = h('input', { value: t.form, maxLength: 60, placeholder: 'e.g. form code and revision', oninput: touch });
-    const text = h('textarea', { rows: 10, value: t.text, maxLength: 4000, oninput: touch });
-    const entry = { get: () => ({ id: t.id, name: name.value, models: models.value, form: form.value, text: text.value }) };
-    const card = h('div', { className: 'card' },
+    const items = itemEditor(t.text, touch);
+    const entry = { get: () => ({ id: t.id, name: name.value, models: models.value, form: form.value, text: items.get() }) };
+    const card = h('div', { className: 'template' },
       field('Checklist name', name), field('Models (start of model code, comma separated)', models), field('Form code', form),
-      field('Items — one per line, start a line with # for a heading', text),
+      items.el,
       h('div', { className: 'row end' },
         button('Copy', () => { addTemplate({ ...entry.get(), id: '', name: `${name.value} copy`, models: '' }); touch(); }, 'link'),
         withIcon(button('Delete', () => {
@@ -266,15 +442,27 @@ async function showSettings() {
   };
   s.templates.forEach(addTemplate);
   // tema berkuat kuasa terus, tak perlu tekan Save
-  const themes = h('div', { className: 'row status' });
-  const drawThemes = () => themes.replaceChildren(...[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([value, text]) =>
-    button(text, () => { try { localStorage.setItem('ft_theme', value); } catch {} applyTheme(); drawThemes(); }, (stored('ft_theme') || 'light') === value ? 'on' : '')));
+  const themes = h('div', { className: 'segment', role: 'group', ariaLabel: 'Theme' });
+  const themeIcon = (path) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const drawThemes = () => themes.replaceChildren(...[
+    ['light', 'Light', 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4'],
+    ['dark', 'Dark', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
+    ['auto', 'Auto', 'M7 2h10v20H7zM11 18h2'],
+  ].map(([value, text, path]) => {
+    const chosen = (stored('ft_theme') || 'light') === value;
+    const b = withIcon(button(text, () => { try { localStorage.setItem('ft_theme', value); } catch {} applyTheme(); drawThemes(); }), themeIcon(path));
+    if (chosen) b.classList.add('on');
+    b.setAttribute('aria-pressed', chosen);
+    return b;
+  }));
   drawThemes();
   const save = button('Save settings', async () => {
     save.disabled = true;
     try {
-      const lines = (el) => el.value.split('\n').map((x) => x.trim()).filter(Boolean);
-      await api('/settings', sendJson('PUT', { company: company.value, checkers: lines(checkers), departments: lines(departments), templates: templates.map((t) => t.get()) }));
+      const lists = templates.map((t) => t.get());
+      const long = lists.find((t) => t.text.length > 4000); // server potong selepas 4000 aksara
+      if (long) throw new Error(`Checklist "${long.name}" is too long. Remove some items.`);
+      await api('/settings', sendJson('PUT', { company: company.value, checkers: checkers.get(), departments: departments.get(), templates: lists }));
       dirty = false;
       location.reload();
     } catch (e) { state.textContent = e.message; save.disabled = false; }
@@ -283,15 +471,17 @@ async function showSettings() {
   app.replaceChildren(
     h('div', { className: 'nav' }, backLink('Back', '/filetransfer')),
     h('h1', { textContent: 'Settings' }),
-    h('div', { className: 'card' }, h('h2', { textContent: 'Appearance' }), themes,
-      h('p', { className: 'sub', textContent: 'Changes right away, on this device only. Auto follows your phone.' })),
+    accountCard(user, () => { if (dirty && !confirm('Discard the unsaved settings?')) return false; dirty = false; return true; }),
+    h('div', { className: 'card' }, h('h2', { textContent: 'Appearance' }), themes),
     h('div', { className: 'card' },
-      field('Company name (shown on reports)', company),
-      field('Checker names — one per line', checkers),
-      field('Departments — one per line', departments)),
-    h('h1', { textContent: 'Checklists' }),
-    box,
-    h('div', { className: 'row add-row' }, button('+ Add checklist', () => { addTemplate({ id: '', name: 'New checklist', models: '', form: '', text: '# Basic Features\n\n# Appearance\n' }); touch(); })),
+      h('h2', { textContent: 'Company' }),
+      h('div', { className: 'group' }, field('Company name (shown on reports)', company)),
+      checkers.el,
+      departments.el),
+    h('div', { className: 'card' },
+      h('h2', { textContent: 'Checklists' }),
+      box,
+      button('+ Add checklist', () => { addTemplate({ id: '', name: 'New checklist', models: '', form: '', text: '# Basic Features\n\n# Appearance\n' }); touch(); })),
     state,
     h('div', { className: 'savebar' }, save));
 }
