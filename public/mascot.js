@@ -1,6 +1,7 @@
 // Kamera kecil pembantu (dua mata lensa): berjalan di bawah, mengintai dari tepi atau atas skrin, menyorok di belakang butang,
 // dan buat aksi bila ditekan. Ia tak pernah menerima tekanan sendiri (pointer-events: none), jadi butang
 // di bawahnya tetap berfungsi; tekanan hanya dikira bila tiada apa-apa yang boleh ditekan di situ.
+// Ia juga boleh diheret dan dicampak (gerakkan jari di atasnya; tekan sahaja masih sampai ke butang).
 // Page panggil window.mascot?.say(mood, ayat, ms); mood: idle, busy, happy, sad, confused.
 // Boleh dimatikan dalam Settings (localStorage ft_mascot = 'off').
 (() => {
@@ -73,6 +74,12 @@
     #buddy[data-act=tilt] .body { animation: bud-tilt .7s ease-in-out 3; transform-origin: center bottom; }
     #buddy[data-act=record] .recdot { display: inline; animation: bud-rec 1s steps(2, start) infinite; }
     #buddy[data-act=record] .body { animation-duration: 1.2s; }
+    #buddy[data-act=held] .body { animation: bud-waddle .5s ease-in-out infinite; transform-origin: center top; }
+    #buddy[data-act=held] .foot { animation: bud-step .3s ease-in-out infinite; }
+    #buddy[data-act=held] .foot + .foot { animation-delay: -.15s; }
+    #buddy[data-low] .say { top: ${SIZE + 3}px; bottom: auto; }
+    html.bud-over, html.bud-over * { cursor: grab !important; }
+    html.bud-grab, html.bud-grab * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
     #buddy .spark { animation: bud-spark .9s ease-in-out infinite; transform-origin: center; }
     #buddy .zzz { animation: bud-zzz 2.4s ease-in-out infinite; }
 
@@ -145,6 +152,7 @@
   const bubble = el.querySelector('.say');
   const pose = el.querySelector('.pose');
   let timer, stroll, after, attending = null, said = 0, x = 0, snapUntil = 0; // x = kedudukan dari kiri
+  let press = null, held = false, flight = 0, safety; // held = sedang dipegang atau melayang
   const vw = () => document.documentElement.clientWidth;
   const maxX = () => Math.max(GAP, vw() - SIZE - GAP);
   const camOpen = () => document.body.classList.contains('camopen');
@@ -250,7 +258,7 @@
   }
 
   function wander(walkNow) {
-    if (el.hidden || calm() || attending) return;
+    if (held || el.hidden || calm() || attending) return;
     el.dataset.act = 'sit';
     toFloor();
     // kamera terbuka: duduk diam di tepi, jangan lalu depan butang snap
@@ -278,6 +286,16 @@
     el.showPopover();
   }
   function rest() {
+    if (held) {
+      if (!off()) return;
+      cancelAnimationFrame(flight); // dimatikan semasa melayang
+      clearTimeout(safety);
+      held = false;
+      press = null;
+      pose.style.transform = '';
+      el.style.top = el.style.bottom = '';
+      delete el.dataset.low;
+    }
     clearTimeout(timer);
     // masih menaip di satu field: kembali temankan field itu
     if (attending?.isConnected && document.activeElement === attending) return attend(attending);
@@ -299,6 +317,7 @@
     if (Date.now() < snapUntil && mood !== 'sad') { after = setTimeout(say, snapUntil - Date.now(), mood, text, ms); return; }
     clearTimeout(timer);
     said++;
+    if (held) { el.dataset.mood = mood; bubble.textContent = text; return; }
     el.hidden = false;
     halt();
     toFloor();
@@ -311,6 +330,7 @@
   // ---------- Kamera ----------
   const recording = () => !!document.querySelector('#recBtn.on');
   function watch() {
+    if (held) return;
     clearTimeout(timer);
     halt();
     toFloor();
@@ -320,7 +340,7 @@
   }
   // dipanggil page setiap kali satu gambar diambil
   function snap(count) {
-    if (off() || !camOpen()) return;
+    if (held || off() || !camOpen()) return;
     clearTimeout(after);
     clearTimeout(timer);
     halt();
@@ -412,20 +432,156 @@
     if (trick.love) hearts();
     timer = setTimeout(rest, 1900);
   }
-  // Ia tak menerima tekanan; kita semak kedudukan jari. Butang atau benda boleh tekan sentiasa diutamakan.
-  let down = null;
-  addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; }, true);
-  addEventListener('pointerup', (e) => {
-    const start = down;
-    down = null;
-    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10 || el.hidden || !el.offsetWidth) return;
-    const r = el.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
-    for (let n = e.target; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-      if (n.onclick || n.onpointerdown || n.matches(TAPPABLE)) return;
+  // ---------- Tekan, heret dan campak ----------
+  // Ia tak menerima tekanan; kita semak kedudukan jari. Butang atau benda boleh tekan sentiasa diutamakan:
+  // tekan sahaja sampai ke butang, hanya gerakan yang mengheret maskot.
+  function covers(target) {
+    for (let n = target; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (n.onclick || n.onpointerdown || n.matches(TAPPABLE)) return true;
     }
-    poke();
+    return false;
+  }
+  function over(e) {
+    if (el.hidden || !el.offsetWidth) return false;
+    const r = el.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  }
+  function moveTo(left, top) {
+    x = Math.min(vw() - SIZE, Math.max(0, left));
+    const y = Math.min(innerHeight - SIZE, Math.max(0, top));
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.toggleAttribute('data-low', y < 50); // dekat atas skrin: ayat keluar di bawah
+    side();
+  }
+  // paras "lantai": bawah skrin (atas toolbar), atau bucu paparan kamera
+  function floorTop() {
+    const view = camOpen() && document.querySelector('.cam')?.getBoundingClientRect();
+    if (view) return view.bottom - SIZE - 12;
+    const { top, bottom } = el.style;
+    el.style.top = el.style.bottom = '';
+    const y = el.getBoundingClientRect().top;
+    el.style.top = top;
+    el.style.bottom = bottom;
+    return y;
+  }
+  function grab() {
+    const r = el.getBoundingClientRect();
+    cancelAnimationFrame(flight);
+    clearTimeout(safety);
+    clearTimeout(timer);
+    clearTimeout(stroll);
+    clearTimeout(after);
+    held = true;
+    press.dragging = true;
+    press.said = said;
+    pose.style.transition = 'none';
+    el.style.transition = 'none';
+    el.dataset.spot = 'floor';
+    delete el.dataset.peek;
+    el.style.bottom = 'auto';
+    moveTo(r.left, r.top);
+    if (el.dataset.mood !== 'busy') { el.dataset.mood = 'idle'; bubble.textContent = 'Whoa!'; }
+    el.dataset.act = 'held';
+    document.documentElement.classList.add('bud-grab');
+    getSelection()?.removeAllRanges();
+  }
+  // jatuh ikut graviti, melantun pada tepi skrin dan lantai
+  function fling(vx, vy, heard) {
+    const thrown = Math.hypot(vx, vy), ground = floorTop();
+    let left = parseFloat(el.style.left), top = parseFloat(el.style.top), angle = 0, last = performance.now();
+    const land = () => {
+      cancelAnimationFrame(flight);
+      clearTimeout(safety);
+      held = false;
+      pose.style.transform = '';
+      pose.style.transition = '';
+      delete el.dataset.low;
+      // kamera terbuka: kekal di bawah paparan kamera, nanti balik ke bucunya
+      if (camOpen()) el.style.top = `${ground}px`;
+      else el.style.top = el.style.bottom = '';
+      place(parseFloat(el.style.left));
+      el.dataset.act = 'sit';
+      if (el.dataset.mood === 'busy') return;
+      // ada mesej lain masuk semasa melayang (cth. "Saved!"): biarkan ia habis
+      if (said === heard) {
+        const [mood, act, text] = thrown > 1400 ? ['confused', 'dizzy', 'So dizzy…'] : thrown > 500 ? ['happy', 'hop', 'Again! Again!'] : ['happy', 'hop', 'Hehe!'];
+        el.dataset.mood = mood;
+        void el.offsetWidth; // mula semula animasi
+        el.dataset.act = act;
+        bubble.textContent = text;
+      }
+      timer = setTimeout(rest, 1900);
+    };
+    if (calm()) return land();
+    if (thrown > 500 && el.dataset.mood !== 'busy') bubble.textContent = 'Wheee!';
+    const step = (now) => {
+      const dt = Math.min(0.032, Math.max(0, now - last) / 1000), right = vw() - SIZE;
+      last = now;
+      vy += 2400 * dt;
+      left += vx * dt;
+      top += vy * dt;
+      if (left < 0 || left > right) { left = Math.min(right, Math.max(0, left)); vx *= -0.7; }
+      if (top < 0) { top = 0; vy *= -0.6; }
+      if (top >= ground) {
+        top = ground;
+        vy = vy > 180 ? -vy * 0.5 : 0;
+        vx *= vy ? 0.8 : 0.92;
+      }
+      angle = top >= ground && !vy ? 0 : angle + vx * dt * 0.6;
+      moveTo(left, top);
+      if (top >= ground && !vy && Math.abs(vx) < 25) return land();
+      pose.style.transform = `rotate(${angle}deg)`;
+      flight = requestAnimationFrame(step);
+    };
+    flight = requestAnimationFrame(step);
+    safety = setTimeout(land, 6000); // kalau animasi terhenti (tab disorok), jangan tersangkut di udara
+  }
+  function release(e) {
+    const p = press;
+    press = null;
+    document.documentElement.classList.remove('bud-grab');
+    if (!p) return;
+    if (!p.dragging) { if (p.free && e.type === 'pointerup') poke(); return; }
+    // lepas heret jangan sampai terkira tekan butang di bawahnya
+    const swallow = (click) => { click.preventDefault(); click.stopPropagation(); };
+    addEventListener('click', swallow, true);
+    setTimeout(() => removeEventListener('click', swallow, true), 50);
+    // kelajuan campakan: ikut gerakan 0.1 saat terakhir
+    const recent = p.trail.filter((t) => e.timeStamp - t.t < 100), first = recent[0], end = recent[recent.length - 1];
+    const seconds = first ? Math.max(16, e.timeStamp - first.t) / 1000 : 1;
+    const speed = (d) => Math.max(-2600, Math.min(2600, d / seconds));
+    fling(first ? speed(end.x - first.x) : 0, first ? speed(end.y - first.y) : 0, p.said);
+  }
+  addEventListener('pointerdown', (e) => {
+    press = null;
+    if (!e.isPrimary || e.button !== 0 || !over(e)) return;
+    // menulis, pilih teks dan tandatangan tak patut bertukar jadi heret
+    if (e.target.closest?.('input, textarea, select, canvas.sig')) return;
+    const r = el.getBoundingClientRect();
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, free: !covers(e.target), trail: [] };
+    if (press.free) e.preventDefault();
+    if (held) grab(); // disambar semasa melayang
   }, true);
+  addEventListener('pointermove', (e) => {
+    if (!press) {
+      if (e.pointerType === 'mouse') document.documentElement.classList.toggle('bud-over', over(e) && !covers(e.target));
+      return;
+    }
+    if (e.pointerId !== press.id) return;
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) return release(e); // dilepaskan di luar window
+    if (!press.dragging) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+      grab();
+    }
+    press.trail = [...press.trail.filter((t) => e.timeStamp - t.t < 100), { t: e.timeStamp, x: e.clientX, y: e.clientY }];
+    moveTo(e.clientX - press.dx, e.clientY - press.dy);
+  }, true);
+  addEventListener('pointerup', (e) => { if (press && e.pointerId === press.id) release(e); }, true);
+  addEventListener('pointercancel', (e) => { if (press && e.pointerId === press.id) release(e); }, true);
+  // telefon: jari di atas maskot mengheret dia, bukan skrol page
+  addEventListener('touchmove', (e) => { if (press && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  addEventListener('dragstart', (e) => { if (press) e.preventDefault(); }, true);
 
   // ---------- Bila satu field ditekan ----------
   const FIELD = 'input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([readonly]), textarea, select';
@@ -469,7 +625,7 @@
     return null;
   }
   function attend(field) {
-    if (off() || el.dataset.mood === 'busy') return;
+    if (held || off() || el.dataset.mood === 'busy') return;
     attending = field;
     clearTimeout(timer);
     halt();
@@ -589,6 +745,7 @@
 
   // skrin berubah semasa menyorok: balik ke bawah, supaya tak terapung atas benda lain
   const comeDown = () => {
+    if (held) return;
     if (camOpen()) return perch();
     if (attending) { // kekal di sebelah field walaupun page digerakkan
       const found = fieldSpot(attending);
@@ -602,7 +759,7 @@
     later(1500);
   };
   addEventListener('scroll', comeDown, { capture: true, passive: true });
-  addEventListener('resize', () => { if (attending) return comeDown(); halt(); toFloor(); place(x); if (el.dataset.mood === 'idle') later(1500); });
+  addEventListener('resize', () => { if (held) return; if (attending) return comeDown(); halt(); toFloor(); place(x); if (el.dataset.mood === 'idle') later(1500); });
   let wasOpen = false;
   new MutationObserver(() => {
     if (camOpen() === wasOpen) return;
