@@ -442,6 +442,7 @@ addEventListener('pageshow', applyTheme);
   .dark .qc-scroll { color-scheme: dark; --cell: #151D29; --line: #3A465A; --hover: #1D2635; --pick: #3A2A1F; }
   .dark .qc-batch { color-scheme: dark; background: #1A2331; }
   .dark .qc-batch input { background: #0F1722; border-color: rgba(255,255,255,.14); color: var(--ink); }
+  #upState:empty { display: none; }
 </style>
 </head>
 <body>
@@ -556,7 +557,7 @@ addEventListener('pageshow', applyTheme);
               </div>
             </div>
           </div>
-          <p class="hint" id="upState">Photos upload as soon as you snap.</p>
+          <p class="hint" id="upState"></p>
           <div id="vidState" class="progress hidden"><span id="vidText"></span><div class="meter"><span id="vidBar"></span></div></div>
           <div id="vidFailed" class="retry hidden">
             <button class="btn-primary" id="vidRetry"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8L20 8.5M20 4v4.5h-4.5"/></svg> Retry upload</button>
@@ -1808,7 +1809,7 @@ async function openStream(mode) {
     }
     $('#snapBtn').classList.toggle('hidden', video);
     $('#recBtn').classList.toggle('hidden', !video);
-    $('#upState').textContent = video ? 'Tap the red button to start recording, tap again to stop.' : 'Photos upload as soon as you snap.';
+    $('#upState').textContent = video ? 'Tap the red button to start recording, tap again to stop.' : '';
     $('#video').srcObject = stream;
     await $('#video').play();
     setAr();
@@ -1841,7 +1842,7 @@ function stopCam() {
   $('#camWrap').classList.add('hidden');
   $('#camCard').classList.remove('camopen');
   document.body.classList.remove('camopen');
-  if (camMode === 'video') $('#upState').textContent = 'Photos upload as soon as you snap.';
+  if (camMode === 'video') $('#upState').textContent = '';
   $('#openCam').classList.remove('hidden');
   $('#openVid').classList.remove('hidden');
   $('#openFile').classList.remove('hidden');
@@ -1940,16 +1941,27 @@ function turnedCanvas(shot, turn) {
 const textBoxes = (items) => {
   const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   return items.filter((i) => i.score >= 0.5 && i.text.trim())
-    .map((i) => ({ text: i.text.trim(), score: i.score, w: len(i.poly[0], i.poly[1]), h: len(i.poly[0], i.poly[3]) }));
+    .map((i) => ({ text: i.text.trim(), score: i.score, x: i.poly[0][0], y: i.poly[0][1], w: len(i.poly[0], i.poly[1]), h: len(i.poly[0], i.poly[3]) }));
 };
+// model = apa sahaja yang tertulis selepas atau di bawah "MODEL:" (EC1001, C-PADDING39, CCH, ...)
+function modelNear(boxes) {
+  const word = /^M[O0]DE[L1I](?![A-Z])\s*[:;.]?\s*/i;
+  const tag = boxes.find((b) => word.test(b.text));
+  if (!tag) return '';
+  const under = boxes.filter((b) => b.y > tag.y + tag.h * 0.6 && b.y < tag.y + tag.h * 5 && Math.abs(b.x - tag.x) < tag.h * 4
+    && !/SERIAL|CUSTOMER|QUANT|ITEM\s*CODE|[WS]\s*\/\s*[O0]|:\s*$/i.test(b.text)).sort((a, b) => a.y - b.y)[0];
+  const value = (tag.text.replace(word, '') || under?.text || '').replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9)]+$/g, '').toUpperCase();
+  return /[A-Z]/.test(value) && value.length >= 2 && value.length <= 40 ? value : '';
+}
 // bukan label: tulisan paling besar
 const biggestText = (boxes) => boxes.filter((b) => b.score >= 0.8 && b.text.replace(/[^A-Za-z0-9]/g, '').length >= 3)
   .sort((a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h))[0];
 // MODEL, CUSTOMER, S/O, W/O, SERIAL dan QTY daripada baris yang dibaca; null kalau bukan label
-function labelParts(text) {
+function labelParts(text, printed = '') {
   const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const so = text.match(/\bS\s*[\/|Il1]?\s*[O0]\s*N[O0]\b[^\dA-Za-z]{0,5}(\d{4,8})/i)?.[1] || '';
-  const model = text.match(/\b(?:[A-Z]{2,4}\d{3,5}(?:-[A-Z0-9]+)*|PATSLIDE-\d{2})\b/)?.[0] || '';
+  // kalau "MODEL:" tak terbaca, cari nama model yang dikenali di mana-mana
+  const model = printed || text.match(/\b(?:[A-Z]{2,4}\d{3,5}(?:-[A-Z0-9]+)*|PATSLIDE-\d{2}|C\s?-\s?PADDING\s?\d*|CCH(?:-?[A-Z0-9]+)*)\b/)?.[0] || '';
   // nama customer: baris huruf paling panjang antara nama syarikat dan SERIAL/MODEL
   const end = lines.findIndex((l) => /SERIAL|MODEL|W\s*\/\s*O/i.test(l));
   if (!so && !(model && end >= 0)) return null;
@@ -1990,7 +2002,7 @@ async function readLabel(shot) {
       const long = boxes.filter((b) => b.text.length > 3);
       const sideways = long.filter((b) => b.h > b.w).length > long.length / 2;
       const text = boxes.map((b) => b.text).join('\n');
-      const parts = sideways ? null : labelParts(text);
+      const parts = sideways ? null : labelParts(text, modelNear(boxes));
       if (parts) for (const [k, v] of Object.entries(parts)) found[k] ||= v;
       if (parts?.so && parts.model && parts.customer) return done(labelTitle(parts));
       if (parts) partial ||= labelTitle(parts);
