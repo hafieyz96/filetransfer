@@ -444,6 +444,7 @@ addEventListener('pageshow', applyTheme);
   .dark .qc-batch input { background: #0F1722; border-color: rgba(255,255,255,.14); color: var(--ink); }
   #upState:empty { display: none; }
 </style>
+<script src="/filetransfer/mascot.js" defer></script>
 </head>
 <body>
 <div class="statusbar" aria-hidden="true"></div>
@@ -2085,6 +2086,8 @@ async function titleFromLabel(shot) {
   const noName = () => !$('#nameInput').value.trim() && document.activeElement !== $('#nameInput');
   labelBusy = true;
   labelNote('Reading label…');
+  window.mascot?.say('busy', 'Reading the label…');
+  const lost = () => window.mascot?.say('confused', "Can't read the label", 6000);
   let timer;
   // barcode lebih tepat daripada OCR: simpan dulu, jadi serial dari OCR tak menimpanya
   const barcode = readSerial(shot)
@@ -2097,12 +2100,13 @@ async function titleFromLabel(shot) {
     await barcode;
     // isi rekod: hanya ruang yang masih kosong, yang ditaip sendiri tak ditimpa
     if (Object.keys(fields).length) await patchRecord(sid, { fill: fields }).then(() => loadSession()).catch(() => {});
-    if (!noName()) return labelNote(''); // pengguna dah letak nama sendiri
-    if (!title) return labelNote('Text not detected', true);
+    if (!noName()) { window.mascot?.say('idle'); return labelNote(''); } // pengguna dah letak nama sendiri
+    if (!title) { lost(); return labelNote('Text not detected', true); }
     $('#nameInput').value = title;
     nameDirty = true;
     await saveName();
-  } catch (e) { labelNote(`Text not detected (${e?.message || e})`, true); }
+    window.mascot?.say('happy', 'Got the label!', 3000);
+  } catch (e) { lost(); labelNote(`Text not detected (${e?.message || e})`, true); }
   finally { clearTimeout(timer); await barcode; labelBusy = false; }
 }
 
@@ -2134,7 +2138,10 @@ $('#lastShot').onclick = () => {
   const last = shots().at(-1);
   if (last) openLb(last);
 };
-const showPending = () => { $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`; };
+const showPending = () => {
+  $('#upState').textContent = `Uploading ${plural(pendingPhotos, 'photo')}… you can keep snapping.`;
+  window.mascot?.say('busy', `Uploading ${plural(pendingPhotos, 'photo')}…`);
+};
 function queuePhoto(file, thumb) {
   file.thumb = thumb;
   keepFile(file); // simpan dalam telefon dulu, baru upload
@@ -2174,7 +2181,12 @@ async function sendPhoto(file, thumb) {
   }
   pendingPhotos--;
   if (pendingPhotos) showPending();
-  else $('#upState').textContent = !failed.length ? 'Uploaded ✓' : failed.some((f) => f.refused) ? 'Upload failed ✗' : 'Waiting to upload…';
+  else {
+    const refused = failed.some((f) => f.refused);
+    $('#upState').textContent = !failed.length ? 'Uploaded ✓' : refused ? 'Upload failed ✗' : 'Waiting to upload…';
+    if (!failed.length) window.mascot?.say('happy', 'Uploaded!', 2500);
+    else window.mascot?.say('sad', refused ? 'Upload failed' : 'Waiting for signal…', 6000);
+  }
 }
 
 $('#snapBtn').onclick = async () => {
@@ -2339,6 +2351,7 @@ async function sendVideo(file) {
     const more = uploading > 1 ? ` ${uploading - 1} more waiting.` : '';
     $('#vidText').textContent = `Uploading ${file.attach ? file.name : 'video'}: ${pct}% (${fmt(file.size)}).${more} Keep this page open.`;
     $('#vidBar').style.width = pct + '%';
+    window.mascot?.say('busy', `Uploading ${pct}%`);
   };
   try {
     const name = await uploadVideo(file, progress);
@@ -2346,12 +2359,14 @@ async function sendVideo(file) {
     if (file.attach && IMAGE_NAME.test(file.name)) await sendFileThumb(name, file);
     $('#vidBar').style.width = '100%';
     $('#vidText').textContent = failed.length ? `${plural(failed.length, 'upload')} failed ✗` : file.attach ? `Uploaded ✓ ${file.name}` : 'Video uploaded ✓';
+    window.mascot?.say(failed.length ? 'sad' : 'happy', failed.length ? 'Upload failed' : 'Uploaded!', 3000);
     await loadSession().catch(() => {});
   } catch (e) {
     file.refused = !!e.fatal;
     failed.push(file);
     $('#vidBar').style.width = '0';
     $('#vidText').textContent = `Not uploaded yet: ${file.attach ? file.name : 'your video is saved on this phone'}.`;
+    window.mascot?.say('sad', e.fatal ? 'Upload failed' : 'Waiting for signal…', 6000);
     camMsg(e.fatal ? e.message : OFFLINE_MSG);
     renderFailed();
   }
