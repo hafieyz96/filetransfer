@@ -466,7 +466,7 @@ async function showSettings() {
     return b;
   }));
   drawThemes();
-  const pet = h('div', { className: 'segment two', role: 'group', ariaLabel: 'Hamster assistant' });
+  const pet = h('div', { className: 'segment two', role: 'group', ariaLabel: 'Camera buddy' });
   const drawPet = () => pet.replaceChildren(...[['on', 'On'], ['off', 'Off']].map(([value, text]) => {
     const chosen = (stored('ft_mascot') || 'on') === value;
     const b = button(text, () => {
@@ -496,7 +496,7 @@ async function showSettings() {
     h('div', { className: 'nav' }, backLink('Back', '/filetransfer')),
     h('h1', { textContent: 'Settings' }),
     accountCard(user, () => { if (dirty && !confirm('Discard the unsaved settings?')) return false; dirty = false; return true; }),
-    h('div', { className: 'card' }, h('h2', { textContent: 'Appearance' }), themes, h('p', { className: 'sub', textContent: 'Hamster assistant' }), pet),
+    h('div', { className: 'card' }, h('h2', { textContent: 'Appearance' }), themes, h('p', { className: 'sub', textContent: 'Camera buddy' }), pet),
     h('div', { className: 'card' },
       h('h2', { textContent: 'Company' }),
       h('div', { className: 'group' }, field('Company name (shown on reports)', company)),
@@ -668,8 +668,6 @@ async function showCheck() {
       const res = await api(`/records/${id}/check`, sendJson('PUT', { action, check, by: stored('ft_checker') }));
       check = res.check;
       dirty = false;
-      // hamster raikan selepas page dimuat semula
-      if (action === 'sign' && check.status === 'OK') try { sessionStorage.setItem('ft_party', '1'); } catch {}
       location.reload();
     } catch (e) { error.textContent = e.message; }
   }

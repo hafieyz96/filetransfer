@@ -2149,6 +2149,7 @@ function queuePhoto(file, thumb) {
   unsent++;
   if (thumb) newestShot = URL.createObjectURL(thumb);
   drawShot();
+  window.mascot?.snap(shots().length + unsent);
   showPending();
   photoChain = photoChain.then(() => sendPhoto(file, thumb));
 }
