@@ -1,7 +1,6 @@
 // Kamera kecil pembantu (dua mata lensa): berjalan di bawah, mengintai dari tepi atau atas skrin, menyorok di belakang butang,
-// dan buat aksi bila ditekan. Ia tak pernah menerima tekanan sendiri (pointer-events: none), jadi butang
-// di bawahnya tetap berfungsi; tekanan hanya dikira bila tiada apa-apa yang boleh ditekan di situ.
-// Ia juga boleh diheret dan dicampak (gerakkan jari di atasnya; tekan sahaja masih sampai ke butang).
+// dan buat aksi bila ditekan. Ia boleh diheret dan dicampak. Tekanan di atasnya milik dia sahaja:
+// apa-apa di belakangnya tak ikut tertekan.
 // Page panggil window.mascot?.say(mood, ayat, ms); mood: idle, busy, happy, sad, confused.
 // Boleh dimatikan dalam Settings (localStorage ft_mascot = 'off').
 (() => {
@@ -433,14 +432,8 @@
     timer = setTimeout(rest, 1900);
   }
   // ---------- Tekan, heret dan campak ----------
-  // Ia tak menerima tekanan; kita semak kedudukan jari. Butang atau benda boleh tekan sentiasa diutamakan:
-  // tekan sahaja sampai ke butang, hanya gerakan yang mengheret maskot.
-  function covers(target) {
-    for (let n = target; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-      if (n.onclick || n.onpointerdown || n.matches(TAPPABLE)) return true;
-    }
-    return false;
-  }
+  // Elemennya pointer-events: none, jadi kita semak sendiri kedudukan jari dan tahan tekanan itu di window,
+  // sebelum ia sampai ke butang di belakang.
   function over(e) {
     if (el.hidden || !el.offsetWidth) return false;
     const r = el.getBoundingClientRect();
@@ -542,30 +535,41 @@
     press = null;
     document.documentElement.classList.remove('bud-grab');
     if (!p) return;
-    if (!p.dragging) { if (p.free && e.type === 'pointerup') poke(); return; }
-    // lepas heret jangan sampai terkira tekan butang di bawahnya
-    const swallow = (click) => { click.preventDefault(); click.stopPropagation(); };
-    addEventListener('click', swallow, true);
-    setTimeout(() => removeEventListener('click', swallow, true), 50);
+    e.stopPropagation();
+    swallowUntil = performance.now() + 700; // click yang menyusul bukan untuk benda di belakang
+    if (!p.dragging) { if (e.type === 'pointerup') poke(); return; }
     // kelajuan campakan: ikut gerakan 0.1 saat terakhir
     const recent = p.trail.filter((t) => e.timeStamp - t.t < 100), first = recent[0], end = recent[recent.length - 1];
     const seconds = first ? Math.max(16, e.timeStamp - first.t) / 1000 : 1;
     const speed = (d) => Math.max(-2600, Math.min(2600, d / seconds));
     fling(first ? speed(end.x - first.x) : 0, first ? speed(end.y - first.y) : 0, p.said);
   }
+  let swallowUntil = 0;
+  // kanvas tandatangan dikecualikan: coretan tak patut hilang sebab maskot lalu di situ
+  const mine = (e) => over(e) && !e.target.matches?.('canvas.sig');
   addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
     press = null;
-    if (!e.isPrimary || e.button !== 0 || !over(e)) return;
-    // menulis, pilih teks dan tandatangan tak patut bertukar jadi heret
-    if (e.target.closest?.('input, textarea, select, canvas.sig')) return;
+    swallowUntil = 0;
+    if (e.button !== 0 || !mine(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
     const r = el.getBoundingClientRect();
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, free: !covers(e.target), trail: [] };
-    if (press.free) e.preventDefault();
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, trail: [] };
     if (held) grab(); // disambar semasa melayang
   }, true);
+  addEventListener('click', (e) => {
+    if (performance.now() >= swallowUntil) return;
+    swallowUntil = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  // telefon: jangan fokus, tekan atau skrol apa-apa di belakang
+  addEventListener('touchstart', (e) => { if (press && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  addEventListener('contextmenu', (e) => { if (press) e.preventDefault(); }, true);
   addEventListener('pointermove', (e) => {
     if (!press) {
-      if (e.pointerType === 'mouse') document.documentElement.classList.toggle('bud-over', over(e) && !covers(e.target));
+      if (e.pointerType === 'mouse') document.documentElement.classList.toggle('bud-over', mine(e));
       return;
     }
     if (e.pointerId !== press.id) return;
