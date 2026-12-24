@@ -264,6 +264,7 @@ addEventListener('pageshow', applyTheme);
   .qc-form :focus { border-color: var(--tint); }
   .qc-note { color: var(--ink-2); font-size: 13px; margin-top: 8px; }
   .qc-tools { display: grid; gap: 10px; padding: 14px; margin-bottom: 14px; }
+  .qc-export { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
   .qc-tools select { width: 100%; font: inherit; color: var(--ink); padding: 12px 14px; border-radius: 16px; border: 1px solid var(--edge); background: rgba(255,255,255,.7); -webkit-appearance: none; appearance: none; }
   .view-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 16px; background: rgba(11,18,32,.08); }
   .view-pick button { min-height: 40px; border: 0; border-radius: 12px; background: none; font: inherit; font-weight: 600; color: var(--ink-2); }
@@ -320,7 +321,7 @@ addEventListener('pageshow', applyTheme);
   .recbox-head h2 { min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
   #recBody { padding: 0 16px 16px; }
   @media (min-width: 900px) {
-    .qc-tools { grid-template-columns: minmax(0, 1fr) 220px 220px; align-items: center; }
+    .qc-tools { grid-template-columns: minmax(0, 1fr) 160px 290px; align-items: center; }
     .view-pick { display: none; }
     #records .qc-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main:has(> #records:not(.hidden)) { max-width: 1600px; }
@@ -625,7 +626,10 @@ addEventListener('pageshow', applyTheme);
     <div class="glass qc-tools">
       <input class="field" id="qcSearch" type="search" placeholder="Search serial, S/O, model, customer" aria-label="Search records" autocomplete="off">
       <select id="qcMonth" aria-label="Month"><option value="">All months</option></select>
-      <button class="btn-primary" id="qcExport">Export Excel</button>
+      <div class="qc-export">
+        <select id="qcScope" aria-label="Whose records to export"><option value="mine">Myself</option><option value="all">All</option></select>
+        <button class="btn-primary" id="qcExport">Export Excel</button>
+      </div>
     </div>
     <!-- telefon: pilih senarai atau jadual macam Excel (PC sentiasa jadual) -->
     <div class="view-pick" id="qcView" role="group" aria-label="View">
@@ -1541,14 +1545,18 @@ async function loadRecords() {
   allRecords = (await r.json()).records.reverse(); // terbaru di atas (jadual PC terbalikkan semula)
   const months = [...new Set(allRecords.map((x) => x.date.slice(0, 7)).filter(Boolean))];
   $('#qcMonth').append(...months.map((m) => new Option(monthName(m), m)));
+  $('#qcScope').value = me?.role === 'admin' ? 'all' : 'mine';
   renderRecords();
 }
 $('#qcSearch').oninput = renderRecords;
 $('#qcMonth').onchange = renderRecords;
-// Excel ikut bulan yang dipilih; "All months" = satu sheet setiap bulan
+// Excel ikut bulan yang dipilih; "All months" = satu sheet setiap bulan.
+// Myself = rekod sendiri; All = rekod semua orang, dengan sheet DASHBOARD
 $('#qcExport').onclick = () => {
-  if (!allRecords.length) return toast('No records to export');
-  download(`/records.xlsx?month=${$('#qcMonth').value}`);
+  const month = $('#qcMonth').value, scope = $('#qcScope').value;
+  // rekod orang lain dalam senarai master admin ada nama pemiliknya
+  if (scope === 'mine' && !allRecords.some((r) => !r.owner && (!month || r.date.startsWith(month)))) return toast('No records of your own to export');
+  download(`/records.xlsx?scope=${scope}&month=${month}`);
 };
 
 // ---------- Nama session (simpan automatik) ----------

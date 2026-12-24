@@ -130,6 +130,41 @@ addEventListener('pageshow', applyTheme);
   .stat.warn strong { color: var(--warn); }
   .bar div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; overflow-wrap: anywhere; }
   .bar i { display: block; height: 8px; margin-top: 4px; border-radius: 99px; background: var(--tint); }
+  .stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat small { display: block; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+  [hidden] { display: none !important; }
+  /* warna checker: susunan tetap, sama dengan carta dalam Excel */
+  :root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s-other: #9aa3af; }
+  html.dark { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s-other: #6b7280; }
+  .chart { display: block; max-width: 100%; overflow: visible; touch-action: pan-y; }
+  .chart text { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .chart text.center { font-size: 22px; font-weight: 700; fill: var(--ink); }
+  .chart .grid { stroke: var(--line); }
+  .chart .base { stroke: var(--ink-2); stroke-opacity: .5; }
+  .chart .hit { fill: transparent; }
+  .chart .hit:hover { fill: var(--line); }
+  .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .dot { stroke: var(--field); stroke-width: 2; }
+  .chart .slice { stroke: var(--field); stroke-width: 2; }
+  .swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 12px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .donut { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; }
+  .donut ul { flex: 1; min-width: 190px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  .donut li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .donut li span { flex: 1; overflow-wrap: anywhere; }
+  .donut li b, .donut li em { font-variant-numeric: tabular-nums; }
+  .donut li em { min-width: 38px; text-align: right; font-style: normal; color: var(--ink-2); }
+  .tip { position: fixed; z-index: 60; min-width: 120px; padding: 8px 10px; border-radius: 12px; background: var(--field); color: var(--ink); box-shadow: 0 8px 24px rgba(10,20,40,.28); font-size: 12px; pointer-events: none; }
+  .tip b { display: block; margin-bottom: 2px; }
+  .tip div { display: flex; align-items: center; gap: 6px; }
+  .tip span { flex: 1; color: var(--ink-2); }
+  .table-wrap { overflow-x: auto; }
+  .table-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table-wrap th, .table-wrap td { padding: 6px 7px; text-align: right; border-bottom: 1px solid var(--line); }
+  .table-wrap th:first-child { text-align: left; }
+  .table-wrap tr.on { background: var(--line); }
+  .table-wrap tfoot { font-weight: 700; }
 
   /* ---------- Report (A4) ---------- */
   .paper { background: #fff; color: #000; max-width: 800px; margin: 12px auto; padding: 28px; font: 13px/1.35 Arial, Helvetica, sans-serif; box-shadow: 0 8px 30px rgba(0,0,0,.15); }
@@ -239,12 +274,114 @@ function expandSerial(serial) {
 
 // ================= Dashboard =================
 const monthName = (m, year = 'numeric') => new Date(`${m}-01T00:00`).toLocaleDateString('en-GB', { month: 'short', year });
+const shortMonth = (m) => new Date(`${m}-01T00:00`).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3);
 const duration = (m) => (m === null ? '–' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
+
+// ---------- Carta (SVG sendiri, tanpa library) ----------
+function svg(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+const swatch = (color) => h('i', { className: 'swatch', style: `background:${color}` });
+const legend = (series) => h('div', { className: 'legend' }, ...series.map((s) => h('span', {}, swatch(s.color), s.name)));
+
+// kotak kecil ikut jari / mouse
+let tip = null;
+const hideTip = () => tip?.remove();
+function showTip(e, title, rows) {
+  hideTip();
+  tip = h('div', { className: 'tip' }, h('b', { textContent: title }),
+    ...rows.map((r) => h('div', {}, r.color ? swatch(r.color) : null, h('span', { textContent: r.name }), h('strong', { textContent: r.value }))));
+  document.body.append(tip);
+  const { width, height } = tip.getBoundingClientRect();
+  tip.style.left = `${Math.max(8, Math.min(e.clientX + 12, document.documentElement.clientWidth - width - 8))}px`;
+  tip.style.top = `${e.clientY - height - 12 < 8 ? e.clientY + 16 : e.clientY - height - 12}px`;
+}
+addEventListener('scroll', hideTip, { capture: true, passive: true });
+const hover = (node, title, rows) => {
+  node.onpointerenter = node.onpointermove = node.onpointerdown = (e) => showTip(e, title, rows());
+  node.onpointerleave = (e) => { if (e.pointerType === 'mouse') hideTip(); };
+  return node;
+};
+
+// paksi nombor yang bulat: paling banyak 4 garisan
+function ticks(max) {
+  let step = 1;
+  for (let base = 1; max / step > 4; base *= 10) for (const m of [1, 2, 5]) { step = m * base; if (max / step <= 4) break; }
+  const top = Math.max(1, Math.ceil(max / step)) * step;
+  return { top, lines: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
+}
+// bingkai carta 12 bulan: garisan, label, dan ruang sentuh setiap bulan
+function frame(width, max, labels, tipRows) {
+  const W = width, H = 210, left = 30, bottom = 22, top = 8, plot = H - bottom - top, band = (W - left) / labels.length;
+  const scale = ticks(max);
+  const y = (v) => top + plot - (v / scale.top) * plot;
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'chart', role: 'img' });
+  for (const v of scale.lines) {
+    root.append(svg('line', { x1: left, x2: W, y1: y(v), y2: y(v), class: v ? 'grid' : 'base' }),
+      svg('text', { x: left - 6, y: y(v) + 4, 'text-anchor': 'end' }, String(v)));
+  }
+  labels.forEach((label, i) => root.append(svg('text', { x: left + (i + 0.5) * band, y: H - 6, 'text-anchor': 'middle' }, band < 27 ? label[0] : label)));
+  const hits = () => labels.forEach((label, i) => root.append(hover(svg('rect', { x: left + i * band, y: top, width: band, height: plot, class: 'hit' }), label, () => tipRows(i))));
+  return { root, y, x: (i) => left + (i + 0.5) * band, band, hits };
+}
+// bar menegak; lebih daripada satu siri = bertindan
+function columnChart(width, labels, series) {
+  const total = (i) => series.reduce((sum, s) => sum + s.values[i], 0);
+  const f = frame(width, Math.max(...labels.map((_, i) => total(i))), labels, (i) => [
+    ...series.filter((s) => s.values[i]).map((s) => ({ name: s.name, value: s.values[i], color: series.length > 1 ? s.color : '' })),
+    ...(series.length > 1 || !total(i) ? [{ name: 'Total', value: total(i) }] : [])]);
+  const bw = Math.min(24, f.band * 0.62);
+  labels.forEach((_, i) => {
+    let base = 0;
+    const parts = series.filter((s) => s.values[i] > 0);
+    parts.forEach((s, k) => {
+      const x = f.x(i) - bw / 2, from = f.y(base), to = f.y(base + s.values[i]), end = k === parts.length - 1;
+      base += s.values[i];
+      const height = Math.max(1, from - to - (k ? 2 : 0)), r = end ? Math.min(4, height) : 0, low = to + height;
+      f.root.append(svg('path', { d: `M${x} ${low}V${to + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${low}z`, style: `fill:${s.color}` }));
+    });
+  });
+  f.hits();
+  return f.root;
+}
+// garisan; hanya sampai bulan terakhir yang ada data
+function lineChart(width, labels, series, last) {
+  const f = frame(width, Math.max(...series.flatMap((s) => s.values)), labels,
+    (i) => series.map((s) => ({ name: s.name, value: s.values[i], color: s.color })));
+  for (const s of series) {
+    const points = s.values.slice(0, last + 1).map((v, i) => [f.x(i), f.y(v)]);
+    f.root.append(svg('polyline', { points: points.map((p) => p.join(',')).join(' '), class: 'line', style: `stroke:${s.color}` }),
+      ...points.map(([cx, cy]) => svg('circle', { cx, cy, r: 4, class: 'dot', style: `fill:${s.color}` })));
+  }
+  f.hits();
+  return f.root;
+}
+// bahagian setiap checker daripada jumlah, dengan senarai nombornya di sebelah
+function donut(parts) {
+  const total = parts.reduce((sum, p) => sum + p.value, 0), R = 70, r = 42, mid = 80;
+  const percent = (v) => `${Math.round((v / total) * 100)}%`;
+  const root = svg('svg', { viewBox: '0 0 160 160', width: 160, height: 160, class: 'chart', role: 'img' });
+  let angle = -Math.PI / 2;
+  for (const p of parts.filter((x) => x.value)) {
+    const next = angle + Math.min((p.value / total) * 2 * Math.PI, 2 * Math.PI - 0.001), big = next - angle > Math.PI ? 1 : 0;
+    const at = (radius, a) => `${mid + radius * Math.cos(a)} ${mid + radius * Math.sin(a)}`;
+    const slice = svg('path', { d: `M${at(R, angle)}A${R} ${R} 0 ${big} 1 ${at(R, next)}L${at(r, next)}A${r} ${r} 0 ${big} 0 ${at(r, angle)}z`, class: 'slice', style: `fill:${p.color}` });
+    root.append(hover(slice, p.name, () => [{ name: 'Items', value: p.value }, { name: 'Share', value: percent(p.value) }]));
+    angle = next;
+  }
+  root.append(svg('text', { x: mid, y: mid + 2, 'text-anchor': 'middle', class: 'center' }, String(total)),
+    svg('text', { x: mid, y: mid + 18, 'text-anchor': 'middle' }, 'items'));
+  return h('div', { className: 'donut' }, root, h('ul', {}, ...parts.filter((p) => p.value).map((p) =>
+    h('li', {}, swatch(p.color), h('span', { textContent: p.name }), h('b', { textContent: p.value }), h('em', { textContent: percent(p.value) })))));
+}
 
 async function showDashboard() {
   document.title = 'Dashboard - SnapOrder';
   const body = h('div');
-  const stat = (label, value, className = '') => h('div', { className: `stat ${className}` }, h('strong', { textContent: value }), h('span', { textContent: label }));
+  const stat = (label, value, note = '', className = '') => h('div', { className: `stat ${className}` }, h('strong', { textContent: value }), h('span', { textContent: label }), note ? h('small', { textContent: note }) : null);
   // senarai dengan bar: panjang ikut nilai paling besar
   const bars = (title, rows, empty) => {
     const max = Math.max(1, ...rows.map((r) => r.count));
@@ -253,34 +390,116 @@ async function showDashboard() {
         h('div', {}, h('span', { textContent: r.name }), h('b', { textContent: r.count })),
         h('i', { style: `width:${(r.count / max) * 100}%` }))) : [h('p', { className: 'sub', textContent: empty })]));
   };
+  const card = (title, ...kids) => h('div', { className: 'card' }, h('h2', { textContent: title }), ...kids);
+  let scope = stored('ft_dash'), data = null, asked = 0;
   const reload = () => load().catch((e) => body.replaceChildren(h('p', { className: 'card err', textContent: e.message })));
-  const select = h('select', { ariaLabel: 'Month', onchange: reload });
-  const who = h('select', { ariaLabel: 'User', onchange: reload }); // master admin sahaja
-  const filters = h('div', { className: 'add-row filters' }, select);
+  const year = h('select', { ariaLabel: 'Year', onchange: () => { month.value = ''; reload(); } });
+  const month = h('select', { ariaLabel: 'Month', onchange: reload });
+  const who = h('select', { ariaLabel: 'User', onchange: reload }); // master admin, paparan All sahaja
+  const owner = h('div', { className: 'add-row' }, who);
+  const filters = h('div', { className: 'add-row filters' }, year, month);
+  const tabs = h('div', { className: 'segment two', role: 'group', ariaLabel: 'Whose records' },
+    ...[['mine', 'Myself'], ['all', 'All']].map(([value, text]) => {
+      const b = button(text, () => { scope = value; try { localStorage.setItem('ft_dash', value); } catch {} who.value = ''; reload(); });
+      b.dataset.scope = value;
+      return b;
+    }));
+
   async function load() {
-    const month = select.value, user = who.value;
-    const d = await api(`/dashboard?month=${month}&user=${user}`);
-    if (select.value !== month || who.value !== user) return; // pengguna dah pilih yang lain
-    if (d.people && !who.options.length) {
-      who.append(new Option('All users', ''), ...d.people.map((p) => new Option(p.name, p.id)));
-      filters.prepend(who);
+    const turn = ++asked;
+    const d = await api(`/dashboard?${new URLSearchParams({ scope, year: year.value, month: month.value, user: who.value })}`);
+    if (turn !== asked) return; // pengguna dah pilih yang lain
+    data = d;
+    scope = d.scope;
+    for (const b of tabs.children) {
+      b.classList.toggle('on', b.dataset.scope === scope);
+      b.setAttribute('aria-pressed', b.dataset.scope === scope);
     }
-    if (!select.options.length) {
-      select.append(new Option('All time', ''), ...d.months.map((m) => new Option(monthName(m.month), m.month)).reverse());
+    const fill = (select, options, value) => { select.replaceChildren(...options.map(([v, t]) => new Option(t, v))); select.value = value; };
+    fill(year, (d.years.length ? d.years : [d.year]).map((y) => [y, y]), d.year);
+    fill(month, [['', 'All months'], ...d.months.filter((m) => m.total).map((m) => [m.month, monthName(m.month)]).reverse()], d.month);
+    if (d.people) fill(who, [['', 'All users'], ...d.people.map((p) => [p.id, p.name])], who.value);
+    owner.hidden = !d.people;
+    hideTip();
+    render();
+  }
+
+  function render() {
+    const d = data;
+    // susunan warna ikut senarai nama setahun, jadi orang yang sama kekal warna yang sama
+    const people = [...d.checkers, 'Others'].map((name, i) => ({
+      name, color: i < d.checkers.length ? `var(--s${i + 1})` : 'var(--s-other)', values: d.months.map((m) => m.counts[i]),
+    })).filter((p) => p.values.some(Boolean));
+    const short = d.months.map((m) => shortMonth(m.month));
+    const totals = d.months.map((m) => m.total);
+    const all = totals.reduce((a, b) => a + b, 0), have = totals.filter(Boolean).length;
+    const sum = (p) => p.values.reduce((a, b) => a + b, 0);
+    const width = Math.max(260, app.clientWidth - 34);
+    const at = d.months.findIndex((m) => m.month === d.month);
+    // paling banyak, tanpa "Others"
+    const best = (value) => people.filter((p) => p.name !== 'Others').sort((a, b) => value(b) - value(a))[0];
+    if (!all) return body.replaceChildren(h('div', { className: 'card' }, h('p', { className: 'sub', textContent: scope === 'mine' ? 'No records of your own yet.' : 'No records yet.' })));
+    const top = []; // kad jumlah dan carta
+    if (at < 0) {
+      const busiest = totals.indexOf(Math.max(...totals)), lead = best(sum);
+      top.push(h('div', { className: 'stats two' },
+        stat('Total items checked', all, `${have} month${have === 1 ? '' : 's'} with data`),
+        stat('Monthly average', Math.round(all / have), 'items per month'),
+        stat('Busiest month', short[busiest], `${totals[busiest]} items`),
+        stat('Top checker', lead && sum(lead) ? lead.name : '–', lead && sum(lead) ? `${sum(lead)} items · ${Math.round((sum(lead) / all) * 100)}%` : '')),
+      card('Items checked per month', columnChart(width, short, [{ name: 'Items', color: 'var(--s1)', values: totals }])),
+      card(`Share of items by checker (${d.year})`, donut(people.map((p) => ({ name: p.name, color: p.color, value: sum(p) })))),
+      card('Monthly workload by checker', columnChart(width, short, people), legend(people)),
+      card('Checker trend through the year', lineChart(width, short, people, totals.reduce((last, v, i) => (v ? i : last), 0)), legend(people)));
+    } else {
+      const lead = best((p) => p.values[at]), before = totals[at - 1];
+      const change = before && totals[at] ? Math.round((totals[at] / before - 1) * 100) : null;
+      const rows = people.filter((p) => p.values[at]).sort((a, b) => b.values[at] - a.values[at]);
+      const max = Math.max(1, ...rows.map((p) => p.values[at]));
+      top.push(h('div', { className: 'stats two' },
+        stat('Items checked', totals[at], monthName(d.month)),
+        stat('Total quantity', d.months[at].units, 'units'),
+        stat('Top checker', lead?.values[at] ? lead.name : '–', lead?.values[at] ? `${lead.values[at]} items` : ''),
+        stat('vs prev. month', change === null ? '–' : `${change > 0 ? '+' : ''}${change}%`, change === null ? '' : `${before} items before`)),
+      card(`Items checked by person · ${monthName(d.month)}`, ...rows.map((p) => h('div', { className: 'bar' },
+        h('div', {}, h('span', { textContent: p.name }), h('b', { textContent: p.values[at] })),
+        h('i', { style: `width:${(p.values[at] / max) * 100}%;background:${p.color}` })))),
+      card(`Share of items · ${monthName(d.month)}`, donut(people.map((p) => ({ name: p.name, color: p.color, value: p.values[at] })))));
     }
-    body.replaceChildren(
-      h('div', { className: 'stats' }, stat('Units checked', d.units), stat('Jobs', d.jobs), stat('Average time', duration(d.average))),
-      h('div', { className: 'stats four' }, stat('OK', d.status.ok, 'ok'), stat('Reject', d.status.reject, 'bad'), stat('On hold', d.status.hold, 'warn'), stat('Not signed', d.status.pending)),
-      bars('Units per month (last 12)', d.months.slice(-12).map((m) => ({ name: monthName(m.month), count: m.units })), 'No records yet.'),
+
+    {
+      const cell = (text, tag = 'td') => h(tag, { textContent: text });
+      const table = h('table', {},
+        h('thead', {}, h('tr', {}, ...['Month', ...people.map((p) => p.name), 'Total', 'vs prev.', 'Top checker'].map((t) => cell(t, 'th')))),
+        h('tbody', {}, ...d.months.map((m, i) => {
+          const before = totals[i - 1], lead = best((p) => p.values[i]);
+          const change = before && m.total ? Math.round((m.total / before - 1) * 100) : null;
+          return h('tr', { className: i === at ? 'on' : '' }, cell(short[i], 'th'), ...people.map((p) => cell(p.values[i])), cell(m.total),
+            cell(change === null ? '–' : `${change > 0 ? '+' : ''}${change}%`), cell(lead?.values[i] ? lead.name : '–'));
+        })),
+        h('tfoot', {},
+          h('tr', {}, cell('Total', 'th'), ...people.map((p) => cell(sum(p))), cell(all), cell(''), cell('')),
+          h('tr', {}, cell('Share', 'th'), ...people.map((p) => cell(`${Math.round((sum(p) / all) * 100)}%`)), cell('100%'), cell(''), cell(''))));
+      top.push(card(`Monthly breakdown ${d.year}`, h('div', { className: 'table-wrap' }, table),
+        h('p', { className: 'sub', textContent: '"Others" = joint checks such as LUQMAN/BASRIE, or no checker name.' })));
+    }
+
+    body.replaceChildren(...top,
+      h('div', { className: 'stats' }, stat('Total quantity', d.units), stat('Jobs', d.jobs), stat('Average time', duration(d.average))),
+      h('div', { className: 'stats four' }, stat('OK', d.status.ok, '', 'ok'), stat('Reject', d.status.reject, '', 'bad'), stat('On hold', d.status.hold, '', 'warn'), stat('Not signed', d.status.pending)),
       bars('Most failed items', d.failed, 'No failed items.'),
       bars('Top customers (units)', d.customers, 'No customer names yet.'),
       bars('Top models (units)', d.models, 'No models yet.'),
       h('p', { className: 'state', textContent: `Average time is from call time to done, over ${d.timed} job${d.timed === 1 ? '' : 's'} with both times.` }));
   }
+
   await load();
   app.replaceChildren(
     h('div', { className: 'nav' }, backLink('Back', '/filetransfer'), link('Records', '/filetransfer/records')),
-    h('h1', { textContent: 'Dashboard' }), filters, body);
+    h('h1', { textContent: 'Dashboard' }), tabs, owner, filters, body);
+  render(); // lebar carta hanya betul selepas masuk ke dalam page
+  let width = app.clientWidth, timer;
+  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (app.clientWidth !== width) { width = app.clientWidth; render(); } }, 200); });
 }
 
 // ================= Settings =================

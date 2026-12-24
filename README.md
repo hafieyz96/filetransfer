@@ -29,6 +29,10 @@ Setiap orang log masuk dengan username dan password sendiri. Pengguna hanya namp
 semua, urus akaun dan lihat log aktiviti di `/filetransfer/admin`. Setting (nama checker, department, checklist) dikongsi semua.
 Bar "Storage used" kira gambar semua orang, satu warna setiap pengguna; hanya master admin nampak nama (tooltip).
 
+Dashboard dan export Excel ada pilihan **Myself** atau **All**. **All** (rekod semua orang) terbuka kepada setiap pengguna
+untuk dilihat dan dimuat turun, tapi bukan diubah; fail Excelnya satu sheet setiap bulan campur sheet `DASHBOARD` dan `STATISTIC` (satu carta setiap bulan).
+"Items" di dashboard = bilangan rekod, dipecahkan ikut lajur **Checked by**.
+
 - Kali pertama, page akan tunjuk **Set up accounts**: perlukan `ACCESS_PIN` dari `.env`, dan semua data lama jadi milik pengguna pertama.
   Buat terus selepas deploy.
 - Data akaun dalam `data/filetransfer/app.db` (SQLite terbina dalam Node, perlu Node 22.13+). Password disimpan sebagai hash scrypt.
