@@ -31,7 +31,8 @@ Bar "Storage used" kira gambar semua orang, satu warna setiap pengguna; hanya ma
 
 Dashboard dan export Excel ada pilihan **Myself** atau **All**. **All** (rekod semua orang) terbuka kepada setiap pengguna
 untuk dilihat dan dimuat turun, tapi bukan diubah; fail Excelnya satu sheet setiap bulan campur sheet `DASHBOARD` dan `STATISTIC` (satu carta setiap bulan).
-"Items" di dashboard = bilangan rekod, dipecahkan ikut lajur **Checked by**.
+"Items" di dashboard = bilangan rekod, dipecahkan ikut lajur **Checked by**. Rekod baru terisi username pemilik session
+(master admin: kosong); boleh ditukar kalau orang lain yang check.
 
 - Kali pertama, page akan tunjuk **Set up accounts**: perlukan `ACCESS_PIN` dari `.env`, dan semua data lama jadi milik pengguna pertama.
   Buat terus selepas deploy.
