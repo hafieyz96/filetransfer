@@ -347,12 +347,12 @@ function columnChart(width, labels, series) {
   f.hits();
   return f.root;
 }
-// garisan; hanya sampai bulan terakhir yang ada data
-function lineChart(width, labels, series, last) {
+// garisan
+function lineChart(width, labels, series) {
   const f = frame(width, Math.max(...series.flatMap((s) => s.values)), labels,
     (i) => series.map((s) => ({ name: s.name, value: s.values[i], color: s.color })));
   for (const s of series) {
-    const points = s.values.slice(0, last + 1).map((v, i) => [f.x(i), f.y(v)]);
+    const points = s.values.map((v, i) => [f.x(i), f.y(v)]);
     f.root.append(svg('polyline', { points: points.map((p) => p.join(',')).join(' '), class: 'line', style: `stroke:${s.color}` }),
       ...points.map(([cx, cy]) => svg('circle', { cx, cy, r: 4, class: 'dot', style: `fill:${s.color}` })));
   }
@@ -432,6 +432,10 @@ async function showDashboard() {
     })).filter((p) => p.values.some(Boolean));
     const short = d.months.map((m) => shortMonth(m.month));
     const totals = d.months.map((m) => m.total);
+    // bulan kosong tak ditunjuk di sini (Excel saja tunjuk semua bulan)
+    const filled = totals.flatMap((v, i) => (v ? [i] : []));
+    const pick = (values) => filled.map((i) => values[i]);
+    const labels = pick(short), series = people.map((p) => ({ ...p, values: pick(p.values) }));
     const all = totals.reduce((a, b) => a + b, 0), have = totals.filter(Boolean).length;
     const sum = (p) => p.values.reduce((a, b) => a + b, 0);
     const width = Math.max(260, app.clientWidth - 34);
@@ -447,10 +451,10 @@ async function showDashboard() {
         stat('Monthly average', Math.round(all / have), 'items per month'),
         stat('Busiest month', short[busiest], `${totals[busiest]} items`),
         stat('Top checker', lead && sum(lead) ? lead.name : '–', lead && sum(lead) ? `${sum(lead)} items · ${Math.round((sum(lead) / all) * 100)}%` : '')),
-      card('Items checked per month', columnChart(width, short, [{ name: 'Items', color: 'var(--s1)', values: totals }])),
+      card('Items checked per month', columnChart(width, labels, [{ name: 'Items', color: 'var(--s1)', values: pick(totals) }])),
       card(`Share of items by checker (${d.year})`, donut(people.map((p) => ({ name: p.name, color: p.color, value: sum(p) })))),
-      card('Monthly workload by checker', columnChart(width, short, people), legend(people)),
-      card('Checker trend through the year', lineChart(width, short, people, totals.reduce((last, v, i) => (v ? i : last), 0)), legend(people)));
+      card('Monthly workload by checker', columnChart(width, labels, series), legend(people)),
+      card('Checker trend through the year', lineChart(width, labels, series), legend(people)));
     } else {
       const lead = best((p) => p.values[at]), before = totals[at - 1];
       const change = before && totals[at] ? Math.round((totals[at] / before - 1) * 100) : null;
@@ -471,7 +475,8 @@ async function showDashboard() {
       const cell = (text, tag = 'td') => h(tag, { textContent: text });
       const table = h('table', {},
         h('thead', {}, h('tr', {}, ...['Month', ...people.map((p) => p.name), 'Total', 'vs prev.', 'Top checker'].map((t) => cell(t, 'th')))),
-        h('tbody', {}, ...d.months.map((m, i) => {
+        h('tbody', {}, ...filled.map((i) => {
+          const m = d.months[i];
           const before = totals[i - 1], lead = best((p) => p.values[i]);
           const change = before && m.total ? Math.round((m.total / before - 1) * 100) : null;
           return h('tr', { className: i === at ? 'on' : '' }, cell(short[i], 'th'), ...people.map((p) => cell(p.values[i])), cell(m.total),
