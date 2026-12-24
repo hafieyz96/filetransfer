@@ -1965,7 +1965,10 @@ function modelNear(boxes) {
 // bukan label: tulisan paling besar
 const biggestText = (boxes) => boxes.filter((b) => b.score >= 0.8 && b.text.replace(/[^A-Za-z0-9]/g, '').length >= 3)
   .sort((a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h))[0];
-// MODEL, CUSTOMER, S/O, W/O, SERIAL dan QTY daripada baris yang dibaca; null kalau bukan label
+const SERIAL_TEXT = /\b\d{2}[A-Z]{2,4}\d{5,6}(?:\s?-\s?\d{5,6})?\b/; // cth. 26SCM039969, mungkin julat
+const UNIT_OF = /QUANT[^\n\d]{0,8}\s*(\d{1,4})\s*[O0]F\s*(\d{1,4})\b/i; // "QUANTITY 27 OF 50"
+const LABEL_WORDS = /SDN|BHD|SERIAL|MODEL|CUSTOMER|QUANT/i;
+// MODEL, CUSTOMER, S/O, W/O, SERIAL, nombor unit dan QTY daripada baris yang dibaca; null kalau bukan label
 function labelParts(text, printed = '') {
   const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
   const so = text.match(/\bS\s*[\/|Il1]?\s*[O0]\s*N[O0]\b[^\dA-Za-z]{0,5}(\d{4,8})/i)?.[1] || '';
@@ -1981,12 +1984,12 @@ function labelParts(text, printed = '') {
     .map((l) => ({ full: l.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.&)]+$/g, ''), short: l.split('(')[0].replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.&]+$/g, '') }))
     .filter((c) => letters(c.short) >= 8)
     .sort((a, b) => letters(b.short) - letters(a.short))[0];
-  // untuk rekod: W/O, serial (cth. 26SCM039969, mungkin julat) dan jumlah unit ("1 OF 5" = 5)
+  // untuk rekod: W/O, serial, nombor unit ini dan jumlah unit ("1 OF 5" = unit 1, qty 5)
   const wo = text.match(/\bW\s*[\/|Il1]?\s*[O0]\s*N[O0]\b[^\dA-Za-z]{0,5}(\d{4,8})/i)?.[1] || '';
-  const serial = text.match(/\b\d{2}[A-Z]{2,4}\d{5,6}(?:\s?-\s?\d{5,6})?\b/)?.[0] || '';
-  const qty = text.match(/QUANT[^\n\d]{0,8}\s*\d{1,4}\s*[O0]F\s*(\d{1,4})\b/i)?.[1] || '';
+  const serial = text.match(SERIAL_TEXT)?.[0] || '';
+  const [, unit = '', qty = ''] = text.match(UNIT_OF) || [];
   // customer = tanpa "(negeri)" untuk tajuk; customerFull = penuh macam dalam Excel
-  return { model, customer: best?.short || '', customerFull: best?.full || '', so, wo, serial, qty };
+  return { model, customer: best?.short || '', customerFull: best?.full || '', so, wo, serial, unit, qty };
 }
 // "MODEL CUSTOMER SO 123456"
 function labelTitle({ model, customer, so }) {
@@ -1994,38 +1997,73 @@ function labelTitle({ model, customer, so }) {
   const room = 80 - model.length - tail.length - 2; // had nama session 80 aksara
   return [model, customer.slice(0, room).trim(), tail].filter(Boolean).join(' ');
 }
+// Satu reader OCR dikongsi semua gambar, satu kerja pada satu masa; ditutup bila seminit tak digunakan
+let ocrReader = null, ocrChain = Promise.resolve(), ocrIdle = null;
+function dropReader() {
+  const reader = ocrReader;
+  ocrReader = null;
+  reader?.then((r) => r.dispose()).catch(() => {});
+}
+function withReader(job) {
+  const run = ocrChain.then(async () => {
+    clearTimeout(ocrIdle);
+    let timer;
+    try {
+      const work = (async () => job(await (ocrReader ||= createReader())))();
+      return await Promise.race([work, new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('took too long')), OCR_TIMEOUT_MS); })]);
+    } catch (e) { dropReader(); throw e; }
+    finally { clearTimeout(timer); ocrIdle = setTimeout(dropReader, 60000); }
+  });
+  ocrChain = run.catch(() => {});
+  return run;
+}
+async function readText(reader, shot, turn) {
+  const [result] = await reader.predict(await toJpeg(turnedCanvas(shot, turn), 0.92));
+  const boxes = textBoxes(result.items);
+  const long = boxes.filter((b) => b.text.length > 3);
+  const sideways = long.filter((b) => b.h > b.w).length > long.length / 2;
+  return { boxes, sideways, text: boxes.map((b) => b.text).join('\n') };
+}
+// jelas bukan label dan tulisannya tegak (atau tiada tulisan): tak payah cuba arah lain
+const notLabel = ({ boxes, sideways, text }) => !boxes.length || (!sideways && biggestText(boxes)?.score >= 0.9 && !LABEL_WORDS.test(text));
+// gambar selepas yang pertama: hanya serial dan "27 OF 50"
+const readUnit = (shot) => withReader(async (reader) => {
+  const found = { serial: '', unit: 0, total: 0 };
+  for (const turn of [0, 90, 270, 180]) {
+    const seen = await readText(reader, shot, turn);
+    if (!seen.sideways) {
+      const [, unit, total] = seen.text.match(UNIT_OF) || [];
+      if (!found.unit && Number(unit) >= 1 && Number(unit) <= Number(total)) Object.assign(found, { unit: Number(unit), total: Number(total) });
+      found.serial ||= seen.text.match(SERIAL_TEXT)?.[0] || '';
+    }
+    if ((found.serial && found.unit) || (turn === 0 && notLabel(seen))) break;
+  }
+  return found;
+});
 // pulangkan { title, fields }: fields = isi rekod yang berjaya dibaca daripada label
-async function readLabel(shot) {
-  const reader = await createReader();
+const readLabel = (shot) => withReader(async (reader) => {
   const found = {};
   const done = (title) => {
     const { customerFull, ...fields } = found;
     if (customerFull) fields.customer = customerFull;
     return { title, fields: Object.fromEntries(Object.entries(fields).filter(([, v]) => v)) };
   };
-  try {
-    let plain = '', partial = '';
-    for (const turn of [0, 90, 270, 180]) { // tegak dulu; kemudian label yang melintang atau terbalik
-      const [result] = await reader.predict(await toJpeg(turnedCanvas(shot, turn), 0.92));
-      const boxes = textBoxes(result.items);
-      const long = boxes.filter((b) => b.text.length > 3);
-      const sideways = long.filter((b) => b.h > b.w).length > long.length / 2;
-      const text = boxes.map((b) => b.text).join('\n');
-      const parts = sideways ? null : labelParts(text, modelNear(boxes));
-      if (parts) for (const [k, v] of Object.entries(parts)) found[k] ||= v;
-      if (parts?.so && parts.model && parts.customer) return done(labelTitle(parts));
-      if (parts) partial ||= labelTitle(parts);
-      if (turn === 0) {
-        if (!boxes.length) return done(''); // tiada tulisan langsung
-        const big = biggestText(boxes);
-        plain = big?.text.slice(0, 80) || '';
-        // jelas bukan label dan tulisannya tegak: tak payah cuba arah lain
-        if (!sideways && big?.score >= 0.9 && !/SDN|BHD|SERIAL|MODEL|CUSTOMER/i.test(text)) return done(plain);
-      }
+  let plain = '', partial = '';
+  for (const turn of [0, 90, 270, 180]) { // tegak dulu; kemudian label yang melintang atau terbalik
+    const seen = await readText(reader, shot, turn);
+    const { boxes, sideways, text } = seen;
+    const parts = sideways ? null : labelParts(text, modelNear(boxes));
+    if (parts) for (const [k, v] of Object.entries(parts)) found[k] ||= v;
+    if (parts?.so && parts.model && parts.customer) return done(labelTitle(parts));
+    if (parts) partial ||= labelTitle(parts);
+    if (turn === 0) {
+      if (!boxes.length) return done(''); // tiada tulisan langsung
+      plain = biggestText(boxes)?.text.slice(0, 80) || '';
+      if (notLabel(seen)) return done(plain);
     }
-    return done(partial || plain);
-  } finally { await reader.dispose(); }
-}
+  }
+  return done(partial || plain);
+});
 // ---------- Barcode serial number pada label (zxing, dalam telefon; fail dalam public/barcode) ----------
 const SERIAL_CODE = /^\d{2}[A-Z]{2,4}\d{5,6}$/; // cth. 25SCA011891; barcode lain diabaikan
 let zxing = null;
@@ -2049,40 +2087,87 @@ async function readSerial(shot) {
   return found.map((b) => b.text.trim().toUpperCase()).find((t) => SERIAL_CODE.test(t)) || '';
 }
 
-// ---------- Set beberapa unit: label "1 OF 15" dan "15 OF 15" -> "26SEC016453-016467" ----------
+// ---------- Julat unit: label "27 OF 50" dan "50 OF 50" -> "26SEC016479-016502", qty 24 ----------
 const ONE_SERIAL = /^(\d{2}[A-Z]{2,4})(\d{6})$/; // 6 digit, sama seperti yang checklist dan carian faham
-// julat yang bilangannya tepat sama dengan qty, dan merangkumi serial sedia ada; '' kalau belum cukup
-function serialRange(seen, qty, current) {
-  if (!(qty > 1) || (current && !ONE_SERIAL.test(current))) return ''; // sudah julat, atau ditaip lain
-  const all = [current, ...seen].map((v) => ONE_SERIAL.exec(v || '')).filter(Boolean);
-  for (const [, prefix, from] of all) {
-    const to = String(Number(from) + qty - 1).padStart(6, '0');
-    if (!all.some((m) => m[1] === prefix && m[2] === to)) continue;
-    if (!current || (current >= prefix + from && current <= prefix + to)) return `${prefix}${from}-${to}`;
+// readings = bacaan setiap gambar { serial, bar (dari barcode), unit, total }
+// pulangkan { serial, qty } dari unit paling kecil sampai paling besar; null kalau baru satu unit
+function unitRange(readings) {
+  const all = readings.map((r) => { const m = ONE_SERIAL.exec(r.serial || ''); return { ...r, prefix: m?.[1] || '', n: m ? Number(m[2]) : 0 }; });
+  const anchor = all.find((r) => r.prefix && r.bar) || all.find((r) => r.prefix);
+  if (!anchor) { // tiada serial langsung: kira daripada nombor unit
+    const units = all.filter((r) => r.unit && r.total === all.find((x) => x.unit).total).map((r) => r.unit);
+    const qty = units.length ? Math.max(...units) - Math.min(...units) + 1 : 0;
+    return qty > 1 ? { serial: '', qty } : null;
   }
-  return '';
+  const limit = Math.max(0, ...all.map((r) => r.total || 0)) || 1000; // julat tak boleh lebih daripada jumlah set
+  const near = (n) => Math.abs(n - anchor.n) < limit;
+  const same = all.filter((r) => r.prefix === anchor.prefix && r.unit && near(r.n));
+  const base = same.find((r) => r.bar) || same[0]; // hubungan serial dengan nombor unit
+  const numbers = [anchor.n];
+  for (const r of all) {
+    if (r.prefix) {
+      // serial daripada teks yang bercanggah dengan nombor unitnya = salah baca, dibuang
+      const wrong = !r.bar && base && r.unit && r.n - r.unit !== base.n - base.unit;
+      if (r.prefix === anchor.prefix && near(r.n) && !wrong) numbers.push(r.n);
+    } else if (base && r.unit && r.total === base.total) { // serial tak terbaca: kira daripada nombor unit
+      const n = base.n + r.unit - base.unit;
+      if (near(n)) numbers.push(n);
+    }
+  }
+  const from = Math.min(...numbers), to = Math.max(...numbers);
+  const text = (n) => String(n).padStart(6, '0');
+  return to > from ? { serial: `${anchor.prefix}${text(from)}-${text(to)}`, qty: to - from + 1 } : null;
 }
 let sessionRecord = null; // rekod session ini, dikemas kini setiap loadSession
-const seenSerials = new Set();
-let rangeChain = Promise.resolve();
-const openSet = () => Number(sessionRecord?.qty) > 1 && !(sessionRecord.serial || '').includes('-');
-// gambar selepas label pertama: barcode sahaja dibaca, selagi julat belum lengkap
-function watchSerialRange(shot) {
-  if (!labelBusy && !openSet()) return;
-  const reading = readSerial(shot).catch((e) => console.warn('barcode', e));
-  rangeChain = rangeChain.then(async () => {
-    const serial = await reading;
-    if (!serial) return;
-    seenSerials.add(serial);
-    await labelJob; // qty datang daripada label pertama
-    if (!openSet()) return;
-    const range = serialRange(seenSerials, Number(sessionRecord.qty), sessionRecord.serial);
-    if (!range) return;
-    await patchRecord(sid, { set: { serial: range } });
-    toast(`Serial: ${range}`);
-    await loadSession();
-  }).catch((e) => console.warn('serial range', e));
+// bacaan dan nilai yang diisi sendiri disimpan, supaya julat masih boleh melebar selepas page dibuka semula
+const unitsKey = `ft_units_${sid}`;
+const unitState = (() => { try { return JSON.parse(localStorage.getItem(unitsKey)) || null; } catch { return null; } })() || { readings: [], auto: {} };
+const saveUnits = () => keep(unitsKey, JSON.stringify(unitState));
+let rangeChain = Promise.resolve(), unitChain = Promise.resolve(), pendingUnits = 0;
+function addReading({ serial = '', bar = false, unit = 0, total = 0 }) {
+  if (!serial && !unit) return;
+  const reading = { serial, bar, unit, total };
+  if (unitState.readings.some((r) => JSON.stringify(r) === JSON.stringify(reading))) return;
+  unitState.readings.push(reading);
+  saveUnits();
+  rangeChain = rangeChain.then(applyUnits).catch((e) => console.warn('unit range', e));
 }
+async function applyUnits() {
+  await labelJob; // rekod daripada label pertama diisi dulu
+  const range = unitRange(unitState.readings);
+  if (!range) return; // satu label sahaja: biar seperti yang diisi daripada label
+  await qc?.save();
+  await loadSession();
+  const rec = sessionRecord || {}, { auto, readings } = unitState;
+  // yang ditaip sendiri tak ditimpa
+  const serialIsAuto = !rec.serial || rec.serial === auto.serial || (!rec.serial.includes('-') && readings.some((r) => r.serial === rec.serial));
+  if (range.serial && !serialIsAuto) return;
+  const qtyIsAuto = !rec.qty || rec.qty === auto.qty || readings.some((r) => String(r.total) === rec.qty);
+  const set = {};
+  if (range.serial && range.serial !== rec.serial) set.serial = range.serial;
+  if (qtyIsAuto && String(range.qty) !== rec.qty) set.qty = String(range.qty);
+  if (!Object.keys(set).length) return;
+  await patchRecord(sid, { set });
+  Object.assign(auto, set);
+  saveUnits();
+  toast(set.serial ? `Serial: ${set.serial} (${range.qty} units)` : `Qty: ${set.qty}`);
+  await loadSession();
+}
+// gambar selepas yang pertama: barcode dan teks, di belakang satu-satu
+function watchUnit(shot, photo) {
+  const barcode = readSerial(shot).catch((e) => { console.warn('barcode', e); return ''; });
+  barcode.then((serial) => addReading({ serial, bar: !!serial }));
+  pendingUnits++;
+  unitChain = unitChain.then(async () => {
+    const serial = await barcode;
+    const image = await createImageBitmap(photo); // simpan JPEG, bukan canvas, supaya jimat memori bila beratur
+    try {
+      const read = await readUnit(image);
+      addReading({ ...read, serial: serial || read.serial, bar: !!serial });
+    } finally { image.close(); }
+  }).catch((e) => console.warn('unit', e)).finally(() => { pendingUnits--; });
+}
+const readingsDone = async () => { await labelJob; await unitChain; await rangeChain; };
 
 let labelBusy = false;
 function labelNote(text, bad) {
@@ -2096,16 +2181,17 @@ async function titleFromLabel(shot) {
   labelNote('Reading label…');
   window.mascot?.say('busy', 'Reading the label…');
   const lost = () => window.mascot?.say('confused', "Can't read the label", 6000);
-  let timer;
   // barcode lebih tepat daripada OCR: simpan dulu, jadi serial dari OCR tak menimpanya
+  let barSerial = '';
   const barcode = readSerial(shot)
-    .then(async (serial) => { if (serial) { await patchRecord(sid, { fill: { serial } }); toast(`Barcode: ${serial}`); await loadSession(); } })
+    .then(async (serial) => { if (serial) { barSerial = serial; addReading({ serial, bar: true }); await patchRecord(sid, { fill: { serial } }); toast(`Barcode: ${serial}`); await loadSession(); } })
     .catch((e) => console.warn('barcode', e));
   try {
-    const { title, fields } = await Promise.race([readLabel(shot), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('took too long')), OCR_TIMEOUT_MS); })]);
+    const { title, fields: { unit, ...fields } } = await readLabel(shot);
     // tajuk akan dipakai: customer dalam rekod ikut tajuk, bukan baris penuh dari label
     if (title && noName()) delete fields.customer;
     await barcode;
+    addReading({ serial: barSerial || fields.serial, bar: !!barSerial, unit: Number(unit) || 0, total: Number(fields.qty) || 0 });
     // isi rekod: hanya ruang yang masih kosong, yang ditaip sendiri tak ditimpa
     if (Object.keys(fields).length) await patchRecord(sid, { fill: fields }).then(() => loadSession()).catch(() => {});
     if (!noName()) { window.mascot?.say('idle'); return labelNote(''); } // pengguna dah letak nama sendiri
@@ -2115,7 +2201,7 @@ async function titleFromLabel(shot) {
     await saveName();
     window.mascot?.say('happy', 'Got the label!', 3000);
   } catch (e) { lost(); labelNote(`Text not detected (${e?.message || e})`, true); }
-  finally { clearTimeout(timer); await barcode; labelBusy = false; }
+  finally { await barcode; labelBusy = false; }
 }
 
 // Gambar diupload di belakang, satu-satu ikut turutan, supaya boleh terus snap
@@ -2215,7 +2301,7 @@ $('#snapBtn').onclick = async () => {
     const [blob, thumb] = await Promise.all([toJpeg(c, 0.92), makeThumb(c)]);
     queuePhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }), thumb);
     if (firstPhoto) labelJob = titleFromLabel(c); // tak ditunggu, boleh terus snap
-    else watchSerialRange(c);
+    else watchUnit(c, blob);
   } catch (e) { camMsg('Could not take the photo: ' + (e.message || e.name)); }
   busy = false;
 };
@@ -2412,8 +2498,8 @@ const markDone = async () => {
   const btn = $('#doneBtn');
   btn.disabled = true; btn.textContent = 'Saving…';
   await photoChain;
-  await labelJob; // biar title dari label sempat disimpan
-  await rangeChain;
+  if (labelBusy || pendingUnits) btn.textContent = 'Reading labels…';
+  await Promise.race([readingsDone(), sleep(30000)]); // biar title dan julat sempat disimpan
   await qc?.save();
   const warning = unkept.size ? 'Some uploads failed. If you continue, they will be lost.' : 'Some files are not uploaded yet. They stay on this phone and upload when you open this session again.';
   if (failed.length && !confirm(warning)) { btn.disabled = false; btn.innerHTML = `${ICON_CHECK} Done`; return; }
@@ -2430,13 +2516,12 @@ $('#zipBtn').onclick = (e) => {
 // iPhone tak selalu tunjuk amaran bila tinggalkan page, jadi tunggu upload gambar habis dulu
 let backWaiting = false;
 $('.back').onclick = async (e) => {
-  if (!pendingPhotos && (!labelBusy || backWaiting)) return;
+  if (!pendingPhotos && ((!labelBusy && !pendingUnits) || backWaiting)) return;
   e.preventDefault();
   backWaiting = true;
   toast(pendingPhotos ? 'Finishing upload…' : 'Reading label… tap again to skip');
   await photoChain;
-  await labelJob;
-  await rangeChain;
+  await readingsDone();
   if (!unkept.size) location.href = '/filetransfer';
 };
 

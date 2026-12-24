@@ -1,6 +1,6 @@
 # Fail OCR (PaddleOCR, Apache-2.0)
 
-Dimuat turun oleh telefon untuk baca tulisan pada gambar pertama. Jangan edit dengan tangan.
+Dimuat turun oleh telefon untuk baca tulisan pada gambar session (label boleh muncul bila-bila). Jangan edit dengan tangan.
 
 | Fail | Sumber |
 |---|---|
